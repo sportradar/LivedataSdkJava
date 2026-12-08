@@ -77,11 +77,17 @@ sdk.livescout.auth0.private_key=xxx
 | Property | Value |
 |----------|-------|
 | `sdk.livescout.auth0.domain` | Common IAM domain. Production: `https://auth.sportradar.com/`; staging: `https://stg-auth.sportradar.com/` (recommended for integration testing). |
-| `sdk.livescout.auth0.client_id` | Service Account ID (Auth0 client ID), provided by your Sportradar contact after Service Account setup. |
-| `sdk.livescout.auth0.kid` | Key ID assigned when your public key is registered in Common IAM; provided by your Sportradar contact. |
-| `sdk.livescout.auth0.private_key` | RSA private key (PEM) from the key pair you generate locally; keep it secret and never commit it. |
+| `sdk.livescout.auth0.client_id` | **Client ID** from the [Betradar portal](https://portal.betradar.com/service-accounts) (open **Edit** on your service account). |
+| `sdk.livescout.auth0.kid` | **Signing Key ID** from the same edit screen in the portal. |
+| `sdk.livescout.auth0.private_key` | RSA private key (PEM) shown when the service account is created; copy and store it immediately — it is **displayed only once**. Never commit it. |
 
-**How to obtain credentials:** Service Accounts are not self-managed today — coordinate with your **Sportradar contact**. You generate an RSA key pair (RS256/RS384/PS256, PEM, 2048-bit recommended), share the **public key** with Sportradar, and they register it and return the **Client ID**, **KID**, and audience details via approved secure channels (e.g. Keeper). See the [Common IAM Guide — Environments](https://docs.sportradar.com/live-data/live-data-golf-api-design/ld-golf-api-documentation/common-iam-guide#environments) for the full Private Key JWT flow.
+**How to obtain credentials:**
+
+1. Open [https://portal.betradar.com/service-accounts](https://portal.betradar.com/service-accounts) and create a service account.
+2. After creation succeeds, a window shows your **public** and **private** key. Copy the **private key** and store it securely; it will not be shown again.
+3. To get **Client ID** and **Signing Key ID** (`kid`), edit your service account in the portal — both values appear in that window.
+
+See the [Common IAM Guide — Environments](https://docs.sportradar.com/live-data/live-data-golf-api-design/ld-golf-api-documentation/common-iam-guide#environments) for environment and audience details.
 
 **Staging:** For integration testing against staging, use the staging IAM domain and override the feed host (default production host is `livedata.betradar.com`):
 ```
