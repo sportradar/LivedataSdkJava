@@ -1,10 +1,15 @@
 package com.sportradar.livedata.sdk.proto.livescout.auth;
 
-import com.auth0.jwt.JWT;
-import com.auth0.jwt.algorithms.Algorithm;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.sportradar.livedata.sdk.common.settings.AuthSettings;
 import com.sportradar.livedata.sdk.proto.dto.OutgoingMessage;
 import com.sportradar.livedata.sdk.proto.livescout.LiveScoutOutgoingMessageFactory;
@@ -21,7 +26,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -94,17 +98,27 @@ public class TokenAuthMessageProvider extends AuthMessageProvider {
     /*
      * Creates a JWT client assertion.
      */
-    private String createClientAssertion(Instant now) {
-        Algorithm algorithm = Algorithm.RSA256(null, settings.getPrivateKey());
-        return JWT.create()
-                .withHeader(Map.of("alg", algorithm.getName(), "kid", settings.getKid()))
-                .withIssuer(settings.getClientId())
-                .withSubject(settings.getClientId())
-                .withAudience(settings.getAuth0Domain())
-                .withIssuedAt(now)
-                .withExpiresAt(now.plus(Duration.ofMinutes(1)))
-                .withJWTId(UUID.randomUUID().toString())
-                .sign(algorithm);
+    private String createClientAssertion(final Instant now) {
+        final JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256)
+                .type(JOSEObjectType.JWT)
+                .keyID(settings.getKid())
+                .build();
+        final Instant expiresAt = now.plus(Duration.ofMinutes(1));
+        final JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer(settings.getClientId())
+                .subject(settings.getClientId())
+                .audience(settings.getAuth0Domain())
+                .issueTime(java.util.Date.from(now))
+                .expirationTime(java.util.Date.from(expiresAt))
+                .jwtID(UUID.randomUUID().toString())
+                .build();
+        final SignedJWT jwt = new SignedJWT(header, claims);
+        try {
+            jwt.sign(new RSASSASigner(settings.getPrivateKey()));
+        } catch (JOSEException e) {
+            throw new IllegalStateException("Failed to sign client assertion", e);
+        }
+        return jwt.serialize();
     }
 
     /**

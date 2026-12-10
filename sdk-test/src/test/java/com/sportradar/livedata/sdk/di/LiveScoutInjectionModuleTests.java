@@ -16,8 +16,8 @@ import com.sportradar.livedata.sdk.proto.dto.OutgoingMessage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
+
 
 /**
  * Contains unit-tests for the {@link LiveScoutInjectionModule} class
@@ -37,7 +37,7 @@ public class LiveScoutInjectionModuleTests {
         SdkLogger logger1 = injector.getInstance(key);
         SdkLogger logger2 = injector.getInstance(key);
 
-        assertThat(logger1, is(logger2));
+        assertThat(logger1).isEqualTo(logger2);
     }
 
     @Test
@@ -47,7 +47,7 @@ public class LiveScoutInjectionModuleTests {
         Gateway gateway1 = injector.getInstance(key);
         Gateway gateway2 = injector.getInstance(key);
 
-        assertThat(gateway1.equals(gateway2), is(true));
+        assertThat(gateway1).isEqualTo(gateway2);
     }
 
     @Test
@@ -58,19 +58,19 @@ public class LiveScoutInjectionModuleTests {
         UserRequestManager managerInterface = injector.getInstance(interfaceKey);
         LiveScoutUserRequestManagerImpl manager = injector.getInstance(key);
 
-        assertThat(manager.equals(managerInterface), is(true));
+        assertThat(manager).isEqualTo(managerInterface);
     }
 
     @Test
     void protocolManagerIsResolvedAsSingleton() {
         Key<ProtocolManager<OutgoingMessage, LiveScoutEntityBase>> key = Key.get(
-                new TypeLiteral<ProtocolManager<OutgoingMessage, LiveScoutEntityBase>>() {
+                new TypeLiteral<>() {
                 });
 
         ProtocolManager<OutgoingMessage, LiveScoutEntityBase> manager1 = injector.getInstance(key);
         ProtocolManager<OutgoingMessage, LiveScoutEntityBase> manager2 = injector.getInstance(key);
 
-        assertThat(manager1.equals(manager2), is(true));
+        assertThat(manager1).isEqualTo(manager2);
     }
 
     @Test
@@ -79,7 +79,7 @@ public class LiveScoutInjectionModuleTests {
         LiveScoutDispatcher dispatcher1 = injector.getInstance(key);
         LiveScoutDispatcher dispatcher2 = injector.getInstance(key);
 
-        assertThat(dispatcher1.equals(dispatcher2), is(true));
+        assertThat(dispatcher1).isEqualTo(dispatcher2);
     }
 
     @Test
@@ -88,6 +88,6 @@ public class LiveScoutInjectionModuleTests {
         LiveScoutFeed feed1 = injector.getInstance(key);
         LiveScoutFeed feed2 = injector.getInstance(key);
 
-        assertThat(feed1.equals(feed2), is(true));
+        assertThat(feed1).isEqualTo(feed2);
     }
 }

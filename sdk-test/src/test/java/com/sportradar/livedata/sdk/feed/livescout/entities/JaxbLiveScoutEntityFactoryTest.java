@@ -10,8 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.hamcrest.CoreMatchers.equalTo;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class JaxbLiveScoutEntityFactoryTest {
@@ -19,9 +18,9 @@ public class JaxbLiveScoutEntityFactoryTest {
 
     @Test
     void buildMatchListEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildMatchListEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildMatchListEntity(null)
+        );
     }
 
     @Test
@@ -31,7 +30,7 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setMatches(new ArrayList<>());
 
         MatchListEntity result = entityFactory.buildMatchListEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
@@ -43,14 +42,14 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setMatches(List.of(LiveScoutProtoEntityFactory.buildMatchUpdateEntity(38)));
 
         MatchListEntity result = entityFactory.buildMatchListEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
     void buildMatchListUpdateEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildMatchListUpdateEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildMatchListUpdateEntity(null)
+        );
     }
 
     @Test
@@ -60,7 +59,7 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setMatches(new ArrayList<>());
 
         MatchListUpdateEntity result = entityFactory.buildMatchListUpdateEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
@@ -72,14 +71,14 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setMatches(List.of(LiveScoutProtoEntityFactory.buildMatchUpdateEntity(33)));
 
         MatchListUpdateEntity result = entityFactory.buildMatchListUpdateEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
     void buildMatchUpdateEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildMatchUpdateEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildMatchUpdateEntity(null)
+        );
     }
 
     @Test
@@ -89,7 +88,7 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setMatchHeader(new MatchHeaderEntity());
 
         MatchUpdateEntity result = entityFactory.buildMatchUpdateEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @ParameterizedTest(name = "buildMatchUpdateEntity_OK_Input_{0}_Test")
@@ -99,20 +98,20 @@ public class JaxbLiveScoutEntityFactoryTest {
         MatchUpdateEntity expected = LiveScoutProtoEntityFactory.buildMatchUpdateEntity(valueBase);
 
         MatchUpdateEntity result = entityFactory.buildMatchUpdateEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
     void buildMatchStopEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildMatchStopEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildMatchStopEntity(null)
+        );
     }
 
     @Test
     void buildMatchStopEntity_Empty_Input_Test() {
         MatchStopEntity result = entityFactory.buildMatchStopEntity(new Matchstop());
-        assertThat(result, equalTo(new MatchStopEntity()));
+        assertThat(result).isEqualTo(new MatchStopEntity());
     }
 
     @Test
@@ -121,20 +120,20 @@ public class JaxbLiveScoutEntityFactoryTest {
         MatchStopEntity expected = LiveScoutProtoEntityFactory.buildMatchStopEntity(23);
 
         MatchStopEntity result = entityFactory.buildMatchStopEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
     void buildMatchBookingEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildMatchBookingEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildMatchBookingEntity(null)
+        );
     }
 
     @Test
     void buildMatchBookingEntity_Empty_Input_Test() throws Exception {
         MatchBookingEntity result = entityFactory.buildMatchBookingEntity(new Bookmatch());
-        assertThat(result, equalTo(new MatchBookingEntity()));
+        assertThat(result).isEqualTo(new MatchBookingEntity());
     }
 
     @Test
@@ -143,20 +142,20 @@ public class JaxbLiveScoutEntityFactoryTest {
         MatchBookingEntity expected = LiveScoutProtoEntityFactory.buildMatchBookingEntity(71);
 
         MatchBookingEntity result = entityFactory.buildMatchBookingEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
     void buildLineupsEntity_Null_Input_Test() {
-        Exception exception = assertThrows(NullPointerException.class, () -> {
-            entityFactory.buildLineupsEntity(null);
-        });
+        assertThrows(NullPointerException.class, () ->
+            entityFactory.buildLineupsEntity(null)
+        );
     }
 
     @Test
     void buildLineupsEntity_Empty_Input_Test() throws Exception {
         LineupsEntity result = entityFactory.buildLineupsEntity(new Lineups());
-        assertThat(result, equalTo(new LineupsEntity()));
+        assertThat(result).isEqualTo(new LineupsEntity());
     }
 
     @ParameterizedTest(name = "buildLineupsEntity_OK_Input_{0}_Test")
@@ -166,7 +165,7 @@ public class JaxbLiveScoutEntityFactoryTest {
         LineupsEntity expected = LiveScoutProtoEntityFactory.buildLineupsEntity(valueBase);
 
         LineupsEntity result = entityFactory.buildLineupsEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
@@ -178,6 +177,6 @@ public class JaxbLiveScoutEntityFactoryTest {
         expected.setRequestId(java.util.UUID.fromString("550e8400-e29b-41d4-a716-446655440000"));
 
         MatchListEntity result = entityFactory.buildMatchListEntity(input);
-        assertThat(result, equalTo(expected));
+        assertThat(result).isEqualTo(expected);
     }
 }

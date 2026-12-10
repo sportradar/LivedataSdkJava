@@ -8,16 +8,14 @@ import ch.qos.logback.classic.Level;
 import com.sportradar.livedata.sdk.common.classes.SdkLoggerProvider;
 import com.sportradar.livedata.sdk.common.exceptions.SdkException;
 import com.sportradar.livedata.sdk.common.interfaces.SdkLogger;
-import org.apache.commons.io.IOUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -28,14 +26,14 @@ import static com.google.common.base.Preconditions.checkNotNull;
  *
  * @author uros.bregar
  */
+@Slf4j
 public class IncrementalMessageTokenizer extends MessageTokenizerBase {
 
     /**
      * The name of the used encoding
      */
-    public static final Charset ENCODING = Charset.forName("UTF-8");
-    private static final Logger logger = LoggerFactory.getLogger(IncrementalMessageTokenizer.class);
-    /**
+    public static final Charset ENCODING = StandardCharsets.UTF_8;
+  /**
      * Byte sequence which indicate the of the element
      */
     private static final byte[] NORMAL_ELEMENT_END_SUFFIX = new byte[]{'>', 0x0D, 0x0A, 0x0D, 0x0A};
@@ -86,12 +84,12 @@ public class IncrementalMessageTokenizer extends MessageTokenizerBase {
      */
     @Override
     public void processData(InputStream stream) throws SdkException {
-        checkNotNull(stream != null, "stream cannot be a null reference.");
+        checkNotNull(stream, "stream cannot be a null reference.");
 
-        byte[] data = null;
+        byte[] data;
 
         try {
-            data = IOUtils.toByteArray(stream);
+            data = stream.readAllBytes();
         } catch (IOException e) {
             throw new MessageException("An exception was thrown while reading input stream", e);
         }
@@ -100,7 +98,7 @@ public class IncrementalMessageTokenizer extends MessageTokenizerBase {
 
         // Copy the data to the internal buffer. If there was not enough free space in the buffer then return.
         if (!copyToBuffer(data)) {
-            logger.error("The received message is too big for the reserved buffer. Increase the buffer size in the sdk settings");
+            log.error("The received message is too big for the reserved buffer. Increase the buffer size in the sdk settings");
             return;
         }
         try {
@@ -293,9 +291,7 @@ public class IncrementalMessageTokenizer extends MessageTokenizerBase {
         } else if (index2 == -1) {
             endIndex = index1;
         } else {
-            endIndex = index1 < index2
-                    ? index1
-                    : index2;
+            endIndex = Math.min(index1, index2);
         }
         return endIndex;
     }
@@ -303,15 +299,26 @@ public class IncrementalMessageTokenizer extends MessageTokenizerBase {
     /**
      * A class holding information about the serialized xml root element
      */
+    @Getter
     private static class ElementInfo {
 
         /**
          * the position in the buffer where the element starts.
+         * -- GETTER --
+         *  Gets the position in the buffer where the element starts
+         *
+         * @return the position in the buffer where the element starts
+
          */
         private final int startIndex;
 
         /**
          * the byte array representation of the element's name
+         * -- GETTER --
+         *  Get the byte array representation of the element's name.
+         *
+         * @return the byte array representation of the element's name.
+
          */
         private final byte[] elementName;
 
@@ -326,31 +333,5 @@ public class IncrementalMessageTokenizer extends MessageTokenizerBase {
             this.elementName = elementName;
         }
 
-        /**
-         * Get the byte array representation of the element's name.
-         *
-         * @return the byte array representation of the element's name.
-         */
-        public byte[] getElementName() {
-            return this.elementName;
-        }
-
-        /**
-         * Gets the element's name.
-         *
-         * @return the element's name.
-         */
-        public String getElementNameAsString() {
-            return new String(this.elementName);
-        }
-
-        /**
-         * Gets the position in the buffer where the element starts
-         *
-         * @return the position in the buffer where the element starts
-         */
-        public int getStartIndex() {
-            return this.startIndex;
-        }
     }
 }

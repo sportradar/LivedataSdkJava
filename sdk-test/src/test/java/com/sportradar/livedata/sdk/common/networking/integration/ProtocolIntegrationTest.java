@@ -28,16 +28,12 @@ import com.sportradar.livedata.sdk.util.TcpServer;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import org.apache.commons.net.DefaultSocketFactory;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.States;
-import org.jmock.junit5.JUnit5Mockery;
-import org.jmock.lib.concurrent.Synchroniser;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.mockito.InOrder;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -45,23 +41,21 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+
 /**
  * Protocol integration test
  */
 @Disabled
 class ProtocolIntegrationTest {
-    private final Synchroniser synchronizer = new Synchroniser();
-
-    private final Mockery context = new JUnit5Mockery() {{
-        setThreadingPolicy(synchronizer);
-    }};
-
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     @SuppressWarnings("unchecked")
-    private final ProtocolListener<IncomingMessage> protocolListener = context.mock(ProtocolListener.class);
-
-    private final States protocolState = context.states("protocolState");
+    private final ProtocolListener<IncomingMessage> protocolListener = mock(ProtocolListener.class);
 
     private FakeServer serverDriver;
 
@@ -117,32 +111,21 @@ class ProtocolIntegrationTest {
     @Test
     @Timeout(5)
     void protocolLogsInAndStops() throws InterruptedException, IOException {
-        context.checking(new Expectations() {{
-            allowing(protocolListener).onMessageReceived(with(any(IncomingMessage.class)));
-
-            oneOf(protocolListener).onLinkEvent(with(any(FeedEventType.class)), with(any(Object.class)));
-            then(protocolState.is("connected"));
-
-            oneOf(protocolListener).onLoggedIn();
-            when(protocolState.is("connected"));
-            then(protocolState.is("logged_in"));
-
-            oneOf(protocolListener).onDisconnected();
-            when(protocolState.is("logged_in"));
-            then(protocolState.is("stopped"));
-
-        }});
-
         serverDriver.start();
         protocol.start();
 
         serverDriver.hasClientConnected();
         serverDriver.hasReceivedLoginRequest();
 
-        synchronizer.waitUntil(protocolState.is("logged_in"), 1000);
+        verify(protocolListener, timeout(1000)).onLoggedIn();
         protocol.stop();
 
-        synchronizer.waitUntil(protocolState.is("stopped"), 1000);
+        verify(protocolListener, timeout(1000)).onDisconnected();
         serverDriver.stop();
+
+        InOrder inOrder = inOrder(protocolListener);
+        inOrder.verify(protocolListener).onLinkEvent(any(FeedEventType.class), any());
+        inOrder.verify(protocolListener).onLoggedIn();
+        inOrder.verify(protocolListener).onDisconnected();
     }
 }

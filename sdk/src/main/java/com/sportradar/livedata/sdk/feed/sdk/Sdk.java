@@ -15,21 +15,21 @@ import com.sportradar.livedata.sdk.common.settings.SettingsLoader;
 import com.sportradar.livedata.sdk.di.GeneralInjectionModule;
 import com.sportradar.livedata.sdk.di.LiveScoutInjectionModule;
 import com.sportradar.livedata.sdk.feed.livescout.interfaces.LiveScoutFeed;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import javax.annotation.Nullable;
 import jakarta.inject.Inject;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
 
 /**
  * Represents a top-level access point used by user application to access the sdk functionality.
  */
+@Slf4j
 public class Sdk implements AutoCloseable {
 
     /**
@@ -40,11 +40,7 @@ public class Sdk implements AutoCloseable {
      * The {@link Object} used to synchronize access to shared variables.
      */
     private static final Object lock = new Object();
-    /**
-     * The {@link Logger} implementation used for logging.
-     */
-    private static final Logger logger = LoggerFactory.getLogger(Sdk.class);
-    /**
+  /**
      * The {@link com.google.inject.Injector} used to build the IoC container;
      */
     private static Injector injector;
@@ -54,7 +50,15 @@ public class Sdk implements AutoCloseable {
     private final SimpleJMX jmxManager;
     /**
      * The {@link LiveScoutFeed} implementation used to manage the live-scout feed.
+     * -- GETTER --
+     *  Gets the
+     * implementation used to manage the live-scout feed.
+     *
+     * @return the {@link LiveScoutFeed} implementation used to manage the live-scout feed or a null reference if live-scout
+     * related functionality is disabled in the configuration file.
+
      */
+    @Getter
     private final LiveScoutFeed liveScout;
 
     private final Thread.UncaughtExceptionHandler oldHandler;
@@ -77,27 +81,18 @@ public class Sdk implements AutoCloseable {
         checkNotNull(sdkVersion, "sdkVersion cannot be null.");
 
         if (liveScout == null) {
-            logger.error("No feeds are enabled");
+            log.error("No feeds are enabled");
         }
         this.sdkVersion = sdkVersion;
         this.oldHandler = Thread.getDefaultUncaughtExceptionHandler();
 
         Thread.setDefaultUncaughtExceptionHandler(oldHandler == null ?
-                new Thread.UncaughtExceptionHandler() {
-                    @Override
-                    public void uncaughtException(Thread t, Throwable e) {
-                        logger.error("Uncaught exception in SDK logged", e);
-                    }
+            (t, e) -> log.error("Uncaught exception in SDK logged", e)
+            :
+                (t, e) -> {
+                    log.error("Uncaught exception in SDK logged", e);
+                    oldHandler.uncaughtException(t, e);
                 }
-                :
-                new
-                        Thread.UncaughtExceptionHandler() {
-                            @Override
-                            public void uncaughtException(Thread t, Throwable e) {
-                                logger.error("Uncaught exception in SDK logged", e);
-                                oldHandler.uncaughtException(t, e);
-                            }
-                        }
         );
         this.liveScout = liveScout;
         this.jmxManager = jmxManager;
@@ -144,23 +139,24 @@ public class Sdk implements AutoCloseable {
      * @param service The {@link ExecutorService} to be shutdown.
      */
     private void shutDownExecutorService(ExecutorService service, String executorName) {
-        logger.debug(String.format("Shutting down %s service", executorName));
+        log.debug("Shutting down {} service", executorName);
         service.shutdown();
         try {
             int i = 0;
             while (!service.awaitTermination(EXECUTOR_TERMINATION_TIMEOUT, TimeUnit.MILLISECONDS)) {
-                logger.warn(String.format("Allocated time elapsed while waiting for the %s to terminate", executorName));
+                log.warn("Allocated time elapsed while waiting for the {} to terminate", executorName);
                 if (i >= 3) {
-                    logger.warn(String.format("Waiting too long for the %s to terminate. Forcefully terminating the schedule executor", executorName));
+                    log.warn(String.format("Waiting too long for the %s to terminate. Forcefully terminating the schedule executor", executorName));
                     service.shutdownNow();
                     break;
                 }
                 i++;
             }
-            logger.info(String.format("%s shut down.", executorName));
+            log.info(String.format("%s shut down.", executorName));
         } catch (InterruptedException e) {
-            logger.warn(String.format("Interruption occurred while waiting for %s to terminate. Forcing termination. Exception: %s", executorName, e));
+            log.warn(String.format("Interruption occurred while waiting for %s to terminate. Forcing termination. Exception: %s", executorName, e));
             service.shutdownNow();
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -189,7 +185,7 @@ public class Sdk implements AutoCloseable {
      * @throws MissingPropertyFileException If property file is not found
      */
     private static void initializeInjector(Properties properties) throws SdkException {
-        logger.info("Initializing SDK dependency injector");
+        log.info("Initializing SDK dependency injector");
 
         final SettingsLoader loader = new PropertyFileSettingsLoader(properties);
 
@@ -200,17 +196,7 @@ public class Sdk implements AutoCloseable {
         injector.getInstance(SdkLoggerProvider.class);
     }
 
-    /**
-     * Gets the {@link LiveScoutFeed} implementation used to manage the live-scout feed.
-     *
-     * @return the {@link LiveScoutFeed} implementation used to manage the live-scout feed or a null reference if live-scout
-     * related functionality is disabled in the configuration file.
-     */
-    public LiveScoutFeed getLiveScout() {
-        return liveScout;
-    }
-
-    /**
+  /**
      * Gets SDK version
      *
      * @return SDK version

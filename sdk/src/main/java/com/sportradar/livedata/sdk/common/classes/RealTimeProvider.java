@@ -7,8 +7,6 @@ package com.sportradar.livedata.sdk.common.classes;
 import com.sportradar.livedata.sdk.common.timer.TimeProvider;
 import org.joda.time.DateTime;
 
-import java.util.Date;
-
 public class RealTimeProvider extends TimeProvider {
 
     /**
@@ -19,10 +17,5 @@ public class RealTimeProvider extends TimeProvider {
     @Override
     public DateTime getDateTime() {
         return DateTime.now();
-    }
-
-    @Override
-    public Date getDate() {
-        return DateTime.now().toDate();
     }
 }

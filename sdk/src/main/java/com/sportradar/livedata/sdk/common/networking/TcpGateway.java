@@ -4,9 +4,6 @@
 package com.sportradar.livedata.sdk.common.networking;
 
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import javax.net.SocketFactory;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -16,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import lombok.extern.slf4j.Slf4j;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkState;
@@ -26,13 +24,10 @@ import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
  *
  * @author uros.bregar
  */
+@Slf4j
 public class TcpGateway implements Gateway {
 
-    /**
-     * The logger.
-     */
-    private final static Logger logger = LoggerFactory.getLogger(TcpGateway.class);
-    /**
+  /**
      * The size of the read buffer in bytes.
      */
     private final int bufferSize;
@@ -139,7 +134,7 @@ public class TcpGateway implements Gateway {
     public void sendData(byte[] data) throws IOException {
         checkArgument(data != null && data.length > 0, "The data cannot be a null reference or an empty array");
 
-        Socket s = null;
+        Socket s;
         readLock.lock();
         try {
             s = socket;
@@ -172,13 +167,13 @@ public class TcpGateway implements Gateway {
 
             try {
                 socket = socketFactory.createSocket(endpoint.getHostName(), endpoint.getPort());
-                logger.info("Connection to the server {}:{} established",
+                log.info("Connection to the server {}:{} established",
                         endpoint.getHostName(),
                         endpoint.getPort());
 
             } catch (Exception ex) {
                 safelyCloseSocket();
-                logger.error("An error occurred while establishing connection to the remote site {}:{}",
+                log.error("An error occurred while establishing connection to the remote site {}:{}",
                         endpoint.getHostName(), endpoint.getPort(), ex);
                 throw ex;
             }
@@ -202,7 +197,7 @@ public class TcpGateway implements Gateway {
     @Override
     public void disconnect(boolean dueToError) {
 
-        Future<?> readLoop = null;
+        Future<?> readLoop;
 
         writeLock.lock();
         try {
@@ -223,7 +218,10 @@ public class TcpGateway implements Gateway {
                     readLoop.get(2000, TimeUnit.MILLISECONDS);
                     readLoop.cancel(true);
                 }
-            } catch (TimeoutException | InterruptedException | ExecutionException | CancellationException ignored) {
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (TimeoutException | ExecutionException | CancellationException e) {
+                log.debug("Read loop did not terminate cleanly while disconnecting", e);
             }
         }
         readLoopThreadId = 0;
@@ -270,14 +268,14 @@ public class TcpGateway implements Gateway {
         boolean raiseConnectedEvent = true;
         Exception error = null;
         GatewayListener localListener = null;
-        InputStream inputStream = null;
+        InputStream inputStream;
         byte[] buffer = new byte[bufferSize];
 
         try {
 
             while (true) {
                 try {
-                    logger.trace("Started reading for {}:{}", socket.getInetAddress(), socket.getPort());
+                    log.trace("Started reading for {}:{}", socket.getInetAddress(), socket.getPort());
                     readLock.lock();
                     try {
                         inputStream = socket.getInputStream();
@@ -285,7 +283,7 @@ public class TcpGateway implements Gateway {
                     } finally {
                         readLock.unlock();
                     }
-                    logger.trace("Ended reading for {}:{}", socket.getInetAddress(), socket.getPort());
+                    log.trace("Ended reading for {}:{}", socket.getInetAddress(), socket.getPort());
                     if (raiseConnectedEvent) {
                         raiseConnectedEvent = false;
                         if (localListener != null) {
@@ -294,7 +292,7 @@ public class TcpGateway implements Gateway {
                     }
 
                     if (inputStream == null) {
-                        logger.error("The server {}:{} dropped the connection", endpoint.getHostName(), endpoint.getPort());
+                        log.error("The server {}:{} dropped the connection", endpoint.getHostName(), endpoint.getPort());
                         error = new IOException("The server closed the connection");
                         break;
                     }
@@ -303,7 +301,7 @@ public class TcpGateway implements Gateway {
                     int readCount = inputStream.read(buffer, 0, bufferSize);
                     if (readCount != -1) {
                         this.lastReceivedMsgTimestamp = System.currentTimeMillis();
-                        logger.trace("Received data from the server {}:{} ByteCount: {}",
+                        log.trace("Received data from the server {}:{} ByteCount: {}",
                                 socket.getInetAddress(),
                                 socket.getPort(),
                                 readCount);
@@ -313,29 +311,29 @@ public class TcpGateway implements Gateway {
                             try {
                                 localListener.onDataReceived(new ByteArrayInputStream(copy));
                             } catch (Exception e) {
-                                logger.error("Caught exception while invoking onDataReceived {}:{}",
+                                log.error("Caught exception while invoking onDataReceived {}:{}",
                                         endpoint.getHostName(), endpoint.getPort(), e);
                             }
 
                         }
                     } else {
-                        logger.error("The server {}:{} dropped the connection", endpoint.getHostName(), endpoint.getPort());
+                        log.error("The server {}:{} dropped the connection", endpoint.getHostName(), endpoint.getPort());
                         error = new IOException("The server closed the connection");
                         break;
                     }
                 } catch (NullPointerException ex) {
-                    logger.debug("Cannot read from the socket because it has been closed");
+                    log.debug("Cannot read from the socket because it has been closed");
                     break;
                 } catch (IOException ex) {
                     if (disconnectRequested) {
-                        logger.debug("The gateway was disconnected while waiting for input stream. Aborting read operation");
+                        log.debug("The gateway was disconnected while waiting for input stream. Aborting read operation");
                     } else {
-                        logger.error("An error occurred while waiting for the input stream.", ex);
+                        log.error("An error occurred while waiting for the input stream.", ex);
                         error = ex;
                     }
                     break;
                 } catch (Exception ex) {
-                    logger.error("An error occurred while waiting for the input stream", ex);
+                    log.error("An error occurred while waiting for the input stream", ex);
                     error = ex;
                     break;
                 }
@@ -365,10 +363,9 @@ public class TcpGateway implements Gateway {
                 socket.close();
             }
         } catch (Exception ex) {
-            logger.debug(String.format(
-                            "An error occurred while closing socket %s:%s",
+            log.debug("An error occurred while closing socket {}:{}",
                             socket.getInetAddress(),
-                            socket.getPort()),
+                            socket.getPort(),
                     ex);
         } finally {
             socket = null;

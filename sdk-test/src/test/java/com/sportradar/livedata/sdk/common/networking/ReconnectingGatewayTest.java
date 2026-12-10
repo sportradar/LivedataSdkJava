@@ -3,62 +3,55 @@ package com.sportradar.livedata.sdk.common.networking;
 import com.sportradar.livedata.sdk.common.timer.PeriodicTimer;
 import com.sportradar.livedata.sdk.common.timer.Timer;
 import com.sportradar.livedata.sdk.common.timer.TimerListener;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.Sequence;
-import org.jmock.States;
-import org.jmock.junit5.JUnit5Mockery;
-import org.jmock.lib.concurrent.Synchroniser;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
 import java.util.concurrent.Executors;
 
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 class ReconnectingGatewayTest {
 
-    private final Synchroniser synchroniser = new Synchroniser();
+    private static final long TIMEOUT_MS = 5000;
 
-    private final Mockery context = new JUnit5Mockery() {{
-        setThreadingPolicy(synchroniser);
-    }};
-    GatewayListener gatewayListenerMock = context.mock(GatewayListener.class);
-    private final States state = context.states("state");
-    private final Sequence sequence = context.sequence("sequence");
+    GatewayListener gatewayListenerMock = mock(GatewayListener.class);
 
     private ReconnectingGateway gateway;
     private FakeGateway fakeGateway;
     private ReconnectingGateway reconnectingGateway;
-    private final int initialReconnectInterval = 10;
-    private final int reconnectInterval = 10;
-    private Timer reconnectTimer;
-    private TimerListenerImpl timerListener;
     private final Logger logger = LoggerFactory.getLogger(ReconnectingGatewayTest.class);
 
     @BeforeEach
     public void setUp() {
         fakeGateway = new FakeGateway();
-        reconnectTimer = new PeriodicTimer(Executors.newScheduledThreadPool(2));
-        timerListener = new TimerListenerImpl();
+      Timer reconnectTimer = new PeriodicTimer(Executors.newScheduledThreadPool(2));
+      TimerListenerImpl timerListener = new TimerListenerImpl();
         reconnectTimer.setListener(timerListener);
-        this.gateway = new ReconnectingGateway(
+      int initialReconnectInterval = 10;
+      int reconnectInterval = 10;
+      this.gateway = new ReconnectingGateway(
                 fakeGateway,
-                reconnectTimer,
+          reconnectTimer,
                 Duration.millis(initialReconnectInterval),
                 Duration.millis(reconnectInterval));
         //this.gateway.setListener(gatewayListenerMock);
 
         this.reconnectingGateway = new ReconnectingGateway(
                 fakeGateway,
-                reconnectTimer,
+            reconnectTimer,
                 Duration.millis(initialReconnectInterval),
                 Duration.millis(reconnectInterval));
         this.reconnectingGateway.setListener(gatewayListenerMock);
@@ -68,63 +61,7 @@ class ReconnectingGatewayTest {
     public void tearDown() {
     }
 
-    //@Test TODO: fix //(timeout = 500)
-    public void connectionIsAttemptedUntilSucceeded() throws Exception {
-        final int CONNECTION_REQUESTS = 10;
-        FakeGatewayListenerImpl impl = new FakeGatewayListenerImpl(fakeGateway, CONNECTION_REQUESTS);
-        this.fakeGateway.setFakeGatewayListener(impl);
-
-        context.checking(new Expectations() {{
-            oneOf(gatewayListenerMock).onConnected();
-            then(state.is("connection_approved"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDisconnected(null);
-            when(state.is("connection_approved"));
-            then(state.is("disconnected"));
-            inSequence(sequence);
-
-            for (int i = 1; i < CONNECTION_REQUESTS; ++i) {
-                oneOf(gatewayListenerMock).onConnected();
-                when(state.is("disconnected"));
-                then(state.is("reconnecting"));
-                inSequence(sequence);
-                oneOf(gatewayListenerMock).onDisconnected(null);
-                then(state.is("disconnected"));
-            }
-
-            then(state.is("disconnected"));
-            inSequence(sequence);
-        }});
-
-        gateway.connect();
-        synchroniser.waitUntil(state.is("connection_approved"));
-        assertThat(impl.getConnectionRequests(), is(1));
-        assertThat(gateway.isConnected(), is(true));
-
-        for (int i = 1; i < CONNECTION_REQUESTS; ++i) {
-            assertThat(fakeGateway.isConnected(), is(true));
-            assertThat(gateway.isConnected(), is(true));
-
-            fakeGateway.disconnect(true);
-            assertThat(fakeGateway.isConnected(), is(false));
-            assertThat(gateway.isConnected(), is(false));
-            assertThat(impl.getConnectionRequests(), is(i));
-            synchroniser.waitUntil(state.is("disconnected"));
-            //Thread.sleep(reconnectInterval + 1);
-        }
-        assertThat(fakeGateway.isConnected(), is(true));
-        assertThat(gateway.isConnected(), is(true));
-
-        gateway.disconnect(true);
-        assertThat(gateway.isConnected(), is(false));
-        assertThat(fakeGateway.isConnected(), is(false));
-        synchroniser.waitUntil(state.is("disconnected"));
-        assertThat(impl.getConnectionRequests(), is(CONNECTION_REQUESTS));
-        context.assertIsSatisfied();
-    }
-
-    @Test//(timeout = 500)
+  @Test//(timeout = 500)
     void connectionDataIsSend() throws Exception {
         final int CONNECTION_REQUESTS = 1;
         FakeGatewayListenerImpl impl = new FakeGatewayListenerImpl(fakeGateway, CONNECTION_REQUESTS);
@@ -132,59 +69,39 @@ class ReconnectingGatewayTest {
 
         final byte[] data = {0x01, 0x02, 0x03, 0x04};
 
-        context.checking(new Expectations() {{
-            oneOf(gatewayListenerMock).onConnected();
-            then(state.is("connection_approved"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDataReceived(with(any(InputStream.class)));
-            when(state.is("connection_approved"));
-            then(state.is("data_received"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDisconnected(null);
-            then(state.is("connection_approved"));
-            then(state.is("disconnected"));
-            inSequence(sequence);
-        }});
-
         gateway.connect();
-        synchroniser.waitUntil(state.is("connection_approved"));
-        assertThat(impl.getConnectionRequests(), is(CONNECTION_REQUESTS));
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onConnected();
+        assertThat(impl.getConnectionRequests()).isEqualTo(CONNECTION_REQUESTS);
 
         gateway.sendData(data);
-        assertThat(impl.getConnectionRequests(), is(CONNECTION_REQUESTS));
-        synchroniser.waitUntil(state.is("data_received"));
-        assertThat(impl.getData(), is(data));
+        assertThat(impl.getConnectionRequests()).isEqualTo(CONNECTION_REQUESTS);
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onDataReceived(any(InputStream.class));
+        assertThat(impl.getData()).isEqualTo(data);
 
         gateway.disconnect(true);
-        assertThat(impl.getConnectionRequests(), is(CONNECTION_REQUESTS));
-        synchroniser.waitUntil(state.is("disconnected"));
-        context.assertIsSatisfied();
+        assertThat(impl.getConnectionRequests()).isEqualTo(CONNECTION_REQUESTS);
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onDisconnected(isNull());
+
+        InOrder inOrder = inOrder(gatewayListenerMock);
+        inOrder.verify(gatewayListenerMock).onConnected();
+        inOrder.verify(gatewayListenerMock).onDataReceived(any(InputStream.class));
+        inOrder.verify(gatewayListenerMock).onDisconnected(isNull());
     }
 
     @Test//(timeout = 500)
     void onDisconnectedWithExceptionParameter() throws Exception {
         FakeGatewayListenerImpl impl = new FakeGatewayListenerImpl(fakeGateway, 1);
         this.fakeGateway.setFakeGatewayListener(impl);
-        Exception exception = new Exception("The server closed the connection");
-
-        context.checking(new Expectations() {{
-            atLeast(1).of(gatewayListenerMock).onConnected();
-            then(state.is("connected"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDisconnected(null);
-            then(state.is("disconnected"));
-            inSequence(sequence);
-        }});
 
         gateway.connect();
-        synchroniser.waitUntil(state.is("connected"));
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS).atLeastOnce()).onConnected();
 
         gateway.disconnect(true);
-        synchroniser.waitUntil(state.is("disconnected"));
-        context.assertIsSatisfied();
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onDisconnected(isNull());
+
+        InOrder inOrder = inOrder(gatewayListenerMock);
+        inOrder.verify(gatewayListenerMock, atLeastOnce()).onConnected();
+        inOrder.verify(gatewayListenerMock).onDisconnected(isNull());
     }
 
     @Test
@@ -192,30 +109,19 @@ class ReconnectingGatewayTest {
         FakeGatewayListenerImpl impl = new FakeGatewayListenerImpl(fakeGateway, 1);
         this.fakeGateway.setFakeGatewayListener(impl);
 
-        context.checking(new Expectations() {{
-            atLeast(1).of(gatewayListenerMock).onConnected();
-            then(state.is("connection_approved"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDataReceived(with(any(InputStream.class)));
-            when(state.is("connection_approved"));
-            then(state.is("data_received"));
-            inSequence(sequence);
-
-            oneOf(gatewayListenerMock).onDisconnected(null);
-            then(state.is("disconnected"));
-            inSequence(sequence);
-        }});
-
         gateway.connect();
-        synchroniser.waitUntil(state.is("connection_approved"));
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS).atLeastOnce()).onConnected();
 
         gateway.sendData(new byte[0]);
-        synchroniser.waitUntil(state.is("data_received"));
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onDataReceived(any(InputStream.class));
 
         gateway.disconnect(true);
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS)).onDisconnected(isNull());
 
-        context.assertIsSatisfied();
+        InOrder inOrder = inOrder(gatewayListenerMock);
+        inOrder.verify(gatewayListenerMock, atLeastOnce()).onConnected();
+        inOrder.verify(gatewayListenerMock).onDataReceived(any(InputStream.class));
+        inOrder.verify(gatewayListenerMock).onDisconnected(isNull());
     }
 
     @Test
@@ -254,20 +160,11 @@ class ReconnectingGatewayTest {
             }
         });
 
-        context.checking(new Expectations() {{
-            atLeast(1).of(gatewayListenerMock).onConnected();
-            then(state.is("connection_approved"));
-
-            oneOf(gatewayListenerMock).onDisconnected(null);
-            atLeast(1).of(gatewayListenerMock).onConnected();
-        }});
-
         gateway.connect();
-        synchroniser.waitUntil(state.is("connection_approved"));
+        verify(gatewayListenerMock, timeout(TIMEOUT_MS).atLeastOnce()).onConnected();
 
-        assertThat(reconnectingGateway.isConnected(), equalTo(true));
-        assertThat(fakeGateway.isConnected(), equalTo(true));
-        //TODO: add more test
+        assertThat(reconnectingGateway.isConnected()).isTrue();
+        assertThat(fakeGateway.isConnected()).isTrue();
     }
 
     private class TimerListenerImpl implements TimerListener {

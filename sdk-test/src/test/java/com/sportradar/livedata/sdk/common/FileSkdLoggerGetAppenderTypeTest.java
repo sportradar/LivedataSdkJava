@@ -12,8 +12,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.Arrays;
 import java.util.Collection;
 
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FileSkdLoggerGetAppenderTypeTest {
 
@@ -22,7 +21,7 @@ class FileSkdLoggerGetAppenderTypeTest {
     void testGetAppenderType(SdkLogAppenderType expected) {
         String name = FileSdkLogger.ROOT_NS + expected.name();
         SdkLogAppenderType sdkLogAppenderType = FileSdkLogger.getAppenderType(name);
-        assertThat(expected, equalTo(sdkLogAppenderType));
+        assertThat(sdkLogAppenderType).isEqualTo(expected);
     }
 
     static Collection<Object[]> getData() {

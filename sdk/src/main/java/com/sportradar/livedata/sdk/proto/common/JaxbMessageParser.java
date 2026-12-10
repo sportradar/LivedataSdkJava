@@ -9,8 +9,6 @@ import com.sportradar.livedata.sdk.common.classes.SdkLoggerProvider;
 import com.sportradar.livedata.sdk.common.exceptions.SdkException;
 import com.sportradar.livedata.sdk.common.interfaces.SdkLogger;
 import com.sportradar.livedata.sdk.proto.dto.MessageBase;
-import org.apache.commons.io.IOUtils;
-
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 import javax.xml.stream.XMLInputFactory;
@@ -79,7 +77,7 @@ public class JaxbMessageParser<T extends MessageBase> extends MessageParserBase<
             if (stream instanceof ByteArrayInputStream) {
                 try {
                     stream.reset();
-                    String invalidMsg = new String(IOUtils.toByteArray(stream));
+                    String invalidMsg = new String(stream.readAllBytes());
                     sdkLogger.logInvalidMessage(Level.ERROR, "Parse failed : " + invalidMsg);
                 } catch (IOException ioe) {
                     sdkLogger.logAlert(Level.WARN, "Stream rewinding failed", ioe);

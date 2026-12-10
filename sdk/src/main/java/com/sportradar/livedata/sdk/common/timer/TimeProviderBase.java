@@ -3,22 +3,18 @@ package com.sportradar.livedata.sdk.common.timer;
 import org.joda.time.DateTime;
 
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+/**
+ * Base type for SDK time access ({@link DateTime}). Deprecated {@link Date} helpers remain for binary
+ * compatibility until removal in 2.0.23+.
+ */
+@SuppressWarnings("java:S2143")
 public abstract class TimeProviderBase {
 
-    /**
-     * Currently used {@link TimeProviderBase} instance.
-     */
-    protected static TimeProviderBase current;
-
-    /**
-     * Initializes static members of the {@link TimeProvider} class.
-     */
-    static {
-        current = new RealTimeTimeProvider();
-    }
+    private static final AtomicReference<TimeProviderBase> CURRENT = new AtomicReference<>();
 
     /**
      * Gets the currently used {@link TimeProviderBase} instance.
@@ -26,7 +22,17 @@ public abstract class TimeProviderBase {
      * @return The currently used {@link TimeProviderBase} instance.
      */
     public static TimeProviderBase getCurrent() {
-        return current;
+        // Lazy default avoids a superclass/subclass class-initialization cycle
+        TimeProviderBase instance = CURRENT.get();
+        if (instance == null) {
+            final TimeProviderBase defaultProvider = new RealTimeTimeProvider();
+            if (!CURRENT.compareAndSet(null, defaultProvider)) {
+                instance = CURRENT.get();
+            } else {
+                instance = defaultProvider;
+            }
+        }
+        return instance;
     }
 
     /**
@@ -41,11 +47,27 @@ public abstract class TimeProviderBase {
     }
 
     /**
-     * When overridden in derived class, gets the {@link Date} specifying the current date and time.
+     * Gets the {@link Date} specifying the current date and time.
      *
      * @return The {@link Date} specifying the current date and time.
+     * @deprecated Use {@link #getDateTime()} instead.
      */
-    public abstract Date getDate();
+    @Deprecated(since = "2.0.23", forRemoval = true)
+    public Date getDate() {
+        return getDateTime().toDate();
+    }
+
+    /**
+     * Adds millis to current date
+     *
+     * @param millis milliseconds to add to current date
+     * @return The {@link Date} specifying future date and time
+     * @deprecated Use {@link #getDateTime()} with {@link DateTime#plusMillis(int)} instead.
+     */
+    @Deprecated(since = "2.0.23", forRemoval = true)
+    public Date getFutureDate(long millis) {
+        return getDateTime().plus(millis).toDate();
+    }
 
     /**
      * Sets the currently used {@link TimeProviderBase} instance.
@@ -56,23 +78,13 @@ public abstract class TimeProviderBase {
     public static void setCurrent(TimeProviderBase provider) {
         checkNotNull(provider, "The provider cannot be a null reference");
 
-        current = provider;
+        CURRENT.set(provider);
     }
 
     /**
      * Sets the currently used {@link TimeProviderBase} to default one which uses system time.
      */
     public static void resetToRealTime() {
-        current = new RealTimeTimeProvider();
-    }
-
-    /**
-     * Adds millis to current date
-     *
-     * @param millis milliseconds to add to current date
-     * @return The {@link Date} specifying future date and time
-     */
-    public Date getFutureDate(long millis) {
-        return new Date(getDate().getTime() + millis);
+        CURRENT.set(new RealTimeTimeProvider());
     }
 }

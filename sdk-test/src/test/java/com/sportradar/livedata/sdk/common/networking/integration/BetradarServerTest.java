@@ -5,7 +5,6 @@
 package com.sportradar.livedata.sdk.common.networking.integration;
 
 import com.sportradar.livedata.sdk.common.classes.SdkVersion;
-import com.sportradar.livedata.sdk.common.enums.FeedEventType;
 import com.sportradar.livedata.sdk.common.networking.ConnectionMonitoringGateway;
 import com.sportradar.livedata.sdk.common.networking.Gateway;
 import com.sportradar.livedata.sdk.common.networking.ReconnectingGateway;
@@ -25,17 +24,12 @@ import com.sportradar.livedata.sdk.proto.livescout.LiveScoutOutgoingMessageInspe
 import com.sportradar.livedata.sdk.proto.livescout.auth.CredentialsAuthMessageProvider;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.Sequence;
-import org.jmock.States;
-import org.jmock.junit5.JUnit5Mockery;
-import org.jmock.lib.concurrent.Synchroniser;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.mockito.InOrder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,6 +40,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
 /**
  * Server test
  */
@@ -54,20 +55,12 @@ class BetradarServerTest {
 
     private static final Logger logger = LoggerFactory.getLogger(BetradarServerTest.class);
 
-    private final Synchroniser synchronizer = new Synchroniser();
-
-    private final Mockery context = new JUnit5Mockery() {{
-        setThreadingPolicy(synchronizer);
-    }};
+    private static final long TIMEOUT_MS = 25000;
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     @SuppressWarnings("unchecked")
-    private final ProtocolListener<IncomingMessage> protocolListener = context.mock(ProtocolListener.class);
-
-    private final States protocolState = context.states("protocolState");
-
-    private final Sequence sequence = context.sequence("sequence");
+    private final ProtocolListener<IncomingMessage> protocolListener = mock(ProtocolListener.class);
 
     private Gateway gateway;
     MessageParser<IncomingMessage> clientMessageParser;
@@ -95,7 +88,7 @@ class BetradarServerTest {
 
     @Test
     @Timeout(25)
-    void protocolLogsInAndStops() throws InterruptedException{
+    void protocolLogsInAndStops() {
         AuthSettings authSettings = new AuthSettings("1762", "DirKES7ew");
         LiveScoutSettings settings = LiveScoutSettings.builder(false)
                 .authSettings(authSettings)
@@ -111,40 +104,23 @@ class BetradarServerTest {
 
         protocol.setListener(protocolListener);
 
-        context.checking(new Expectations() {{
-            ignoring(protocolListener).onLinkEvent(with(any(FeedEventType.class)), with(any(Object.class)));
-
-
-            oneOf(protocolListener).onLoggedIn();
-            then(protocolState.is("logged_in"));
-            inSequence(sequence);
-
-            oneOf(protocolListener).onMessageReceived(with(any(IncomingMessage.class)));
-            inSequence(sequence);
-
-            oneOf(protocolListener).onMessageReceived(with(any(IncomingMessage.class)));
-            when(protocolState.is("logged_in"));
-            then(protocolState.is("data_received"));
-            inSequence(sequence);
-
-            oneOf(protocolListener).onDisconnected();
-            when(protocolState.is("data_received"));
-            then(protocolState.is("stopped"));
-
-        }});
-
         protocol.start();
         logger.debug("Waiting for protocol to enter 'logged_in' state");
-        synchronizer.waitUntil(protocolState.is("logged_in"));
+        verify(protocolListener, timeout(TIMEOUT_MS)).onLoggedIn();
 
         logger.debug("Sending meta request to server");
         logger.debug("Waiting for protocol to enter 'data_received' state");
-        synchronizer.waitUntil(protocolState.is("data_received"));
+        verify(protocolListener, timeout(TIMEOUT_MS).times(2)).onMessageReceived(any(IncomingMessage.class));
 
         logger.debug("stopping the protocol");
         protocol.stop();
 
         logger.debug("Waiting for protocol to enter 'stopped' state");
-        synchronizer.waitUntil(protocolState.is("stopped"), 2500);
+        verify(protocolListener, timeout(2500)).onDisconnected();
+
+        InOrder inOrder = inOrder(protocolListener);
+        inOrder.verify(protocolListener).onLoggedIn();
+        inOrder.verify(protocolListener, times(2)).onMessageReceived(any(IncomingMessage.class));
+        inOrder.verify(protocolListener).onDisconnected();
     }
 }

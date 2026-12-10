@@ -6,9 +6,6 @@
     <groupId>com.sportradar.livedata.sdk</groupId>
     <artifactId>sdk-parent</artifactId>
     <version>${revision}</version>
-    <modules>
-        <module>sdk</module>
-    </modules>
     <packaging>pom</packaging>
     <name>Livedata SDK - parent</name>
     <description>
@@ -53,41 +50,37 @@
     <properties>
         <revision>2.0.22</revision>
 
-        <endorsed.dir>${project.build.directory}/endorsed</endorsed.dir>
-
         <maven.compiler.source>11</maven.compiler.source>
         <maven.compiler.target>11</maven.compiler.target>
 
         <slf4j.version>2.0.9</slf4j.version>
-        <logback.version>1.5.37</logback.version>
+        <logback.version>1.6.7</logback.version>
         <simplejmx.version>2.2</simplejmx.version>
         <guice.version>7.0.0</guice.version>
-        <guava.version>33.7.2-jre</guava.version>
+        <guava.version>33.8.0-jre</guava.version>
         <jodatime.version>2.12.5</jodatime.version>
         <commonsnet.version>3.10.0</commonsnet.version>
-        <commonslang3.version>3.13.0</commonslang3.version>
-        <commonsio.version>2.15.0</commonsio.version>
-        <jwt.version>4.5.2</jwt.version>
-        <httpclient5.version>5.6.2</httpclient5.version>
+        <commonslang3.version>3.22.0</commonslang3.version>
+        <nimbus-jose-jwt.version>10.10</nimbus-jose-jwt.version>
+        <httpclient5.version>5.6.5</httpclient5.version>
         <disruptor.version>3.4.4</disruptor.version>
         <findbugs.version>3.0.2</findbugs.version>
-        <xerces.version>2.12.2</xerces.version>
         <jakarta.mail.version>2.1.2</jakarta.mail.version>
         <jakarta.xml.bind-api.version>4.0.1</jakarta.xml.bind-api.version>
-        <jaxb-impl.version>4.0.4</jaxb-impl.version><!-- seems will be replaced with jaxb-runtime-->
+        <jaxb-runtime.version>4.0.9</jaxb-runtime.version>
+        <jackson.version>3.3.0</jackson.version>
         <classgraph.version>4.8.164</classgraph.version>
         <lombok.version>1.18.48</lombok.version>
         <junit.version>5.10.1</junit.version>
-        <jmock.version>2.12.0</jmock.version>
-        <mockito-core.version>5.23.0</mockito-core.version>
+        <assertj.version>3.27.7</assertj.version>
+        <mockito-core.version>5.24.0</mockito-core.version>
 
         <flatten-maven-plugin.version>1.5.0</flatten-maven-plugin.version>
-        <maven-dependency-plugin.version>3.6.1</maven-dependency-plugin.version>
         <maven-compiler-plugin.version>3.11.0</maven-compiler-plugin.version>
         <maven-clean-plugin.version>3.3.2</maven-clean-plugin.version>
         <maven-source-plugin.version>3.3.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.6.2</maven-javadoc-plugin.version>
-        <maven-shade-plugin.version>3.5.1</maven-shade-plugin.version>
+        <maven-shade-plugin.version>3.6.1</maven-shade-plugin.version>
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
         <jaxb2-maven-plugin.version>3.1.0</jaxb2-maven-plugin.version>
         <copy-rename-maven-plugin.version>1.0.1</copy-rename-maven-plugin.version>
@@ -96,7 +89,6 @@
         <jacoco-maven-plugin.version>0.8.11</jacoco-maven-plugin.version>
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <common.settings.path>../sdk-feed-layer/src/main/resources</common.settings.path>
         <finalName>${project.artifactId}.${project.version}</finalName>
 
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
@@ -146,9 +138,6 @@
                 <version>${maven-compiler-plugin.version}</version>
                 <configuration>
                     <compilerVersion>${maven.compiler.source}</compilerVersion>
-                    <compilerArgs>
-                        <arg>-Djava.endorsed.dirs=${endorsed.dir}</arg>
-                    </compilerArgs>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -159,31 +148,6 @@
                 </configuration>
             </plugin>
 
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>${maven-dependency-plugin.version}</version>
-                <executions>
-                    <execution>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>copy</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${endorsed.dir}</outputDirectory>
-                            <silent>true</silent>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>xerces</groupId>
-                                    <artifactId>xercesImpl</artifactId>
-                                    <version>${xerces.version}</version>
-                                    <type>jar</type>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
@@ -244,17 +208,6 @@
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>ch.qos.logback</groupId>
-                <artifactId>logback-access</artifactId>
-                <version>${logback.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <groupId>ch.qos.logback</groupId>
-                        <artifactId>logback-core</artifactId>
-                    </exclusion>
-                </exclusions>
-            </dependency>
-            <dependency>
                 <groupId>com.j256.simplejmx</groupId>
                 <artifactId>simplejmx</artifactId>
                 <version>${simplejmx.version}</version>
@@ -267,9 +220,9 @@
                 <version>${jakarta.xml.bind-api.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.sun.xml.bind</groupId>
-                <artifactId>jaxb-impl</artifactId>
-                <version>${jaxb-impl.version}</version>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-runtime</artifactId>
+                <version>${jaxb-runtime.version}</version>
                 <scope>runtime</scope>
                 <exclusions>
                     <exclusion>
@@ -293,40 +246,22 @@
                 <artifactId>guice</artifactId>
                 <version>${guice.version}</version>
             </dependency>
+            <!-- JWT / Auth0 token endpoint -->
             <dependency>
-                <groupId>com.google.inject.extensions</groupId>
-                <artifactId>guice-throwingproviders</artifactId>
-                <version>${guice.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <groupId>com.google.code.findbugs</groupId>
-                        <artifactId>jsr305</artifactId>
-                    </exclusion>
-                    <exclusion>
-                        <groupId>com.google.inject</groupId>
-                        <artifactId>guice</artifactId>
-                    </exclusion>
-                </exclusions>
-            </dependency>
-
-            <!-- Auth0 -->
-            <dependency>
-                <groupId>com.auth0</groupId>
-                <artifactId>java-jwt</artifactId>
-                <version>${jwt.version}</version>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.httpcomponents.client5</groupId>
                 <artifactId>httpclient5</artifactId>
                 <version>${httpclient5.version}</version>
             </dependency>
-            <!-- Required at compile scope: java-jwt 4.5.2 exposes Jackson as runtime only -->
-            <dependency>
-                <groupId>com.fasterxml.jackson.core</groupId>
-                <artifactId>jackson-databind</artifactId>
-                <version>2.22.0</version>
-                <scope>compile</scope>
-            </dependency>
+          <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
+          </dependency>
 
             <!-- Disruptor -->
             <dependency>
@@ -336,12 +271,6 @@
             </dependency>
 
             <!-- Miscellaneous -->
-            <dependency>
-                <groupId>xerces</groupId>
-                <artifactId>xercesImpl</artifactId>
-                <version>${xerces.version}</version>
-            </dependency>
-
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
@@ -372,12 +301,6 @@
                 <groupId>commons-net</groupId>
                 <artifactId>commons-net</artifactId>
                 <version>${commonsnet.version}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>commons-io</groupId>
-                <artifactId>commons-io</artifactId>
-                <version>${commonsio.version}</version>
             </dependency>
 
             <dependency>

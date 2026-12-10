@@ -29,8 +29,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class SdkLoggerCfgTest {
 
@@ -52,7 +52,7 @@ class SdkLoggerCfgTest {
 
     @SuppressWarnings("ResultOfMethodCallIgnored")
     @BeforeEach
-    public void setUp() throws Exception {
+    void setUp() throws Exception {
         File logDirectory = new File(directory, tmpLogPath);
         if (!logDirectory.exists() && !logDirectory.isDirectory()) {
             logDirectory.mkdir();
@@ -205,12 +205,10 @@ class SdkLoggerCfgTest {
     void perfomanceTest() throws Exception {
         LiveScoutFileSdkLogger liveScoutFileSdkLogger = new LiveScoutFileSdkLogger(liveScoutLoggerSettings);
         final SdkLogger liveScoutSdkLogger = liveScoutFileSdkLogger.createLogger(scheduledExecutorService);
-        Thread liveScoutThread = new Thread(() -> simulateLogging(liveScoutSdkLogger));
 
         long startTime = System.nanoTime();
 
-        liveScoutThread.start();
-        liveScoutThread.join();
+        assertThatCode(() -> simulateLogging(liveScoutSdkLogger)).doesNotThrowAnyException();
 
         long elapsedTime = System.nanoTime() - startTime;
         System.out.println(new Duration(elapsedTime));
@@ -248,11 +246,11 @@ class SdkLoggerCfgTest {
                 break;
             }
             Object[] object = (Object[]) concurrentQueue.poll();
-            assertThat(level, equalTo(object[0]));
+            assertThat(level).isEqualTo(object[0]);
             Marker marker = event.getMarker();
             if (marker != null) {
-                assertThat(marker.getName(), equalTo(object[2]));
-                assertThat(event.getMessage(), equalTo(object[4]));
+                assertThat(marker.getName()).isEqualTo(object[2]);
+                assertThat(event.getMessage()).isEqualTo(object[4]);
             }
         }
     }

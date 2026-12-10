@@ -4,29 +4,27 @@
 
 package com.sportradar.livedata.sdk.common.classes;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.annotation.Nonnull;
 
 public class DaemonThreadFactory implements ThreadFactory {
 
     private final AtomicInteger threadNumber = new AtomicInteger(1);
     private static final AtomicInteger poolNumber = new AtomicInteger(1);
-    private final ThreadGroup group;
     private final String namePrefix;
 
-    public DaemonThreadFactory() {
-        this(null);
-    }
-
     public DaemonThreadFactory(String prefix) {
-        final SecurityManager s = System.getSecurityManager();
-        group = (s != null) ? s.getThreadGroup() : Thread.currentThread().getThreadGroup();
-        namePrefix = ((prefix == null || prefix.length() == 0) ? "" : (prefix + "-"))
+        namePrefix = ((prefix == null || prefix.isEmpty()) ? "" : (prefix + "-"))
                 + "pool-" + poolNumber.getAndIncrement() + "-thread-";
     }
 
-    public Thread newThread(Runnable r) {
-        Thread t = new Thread(group, r, namePrefix + threadNumber.getAndIncrement(), 0);
+    @Override
+    public Thread newThread(@Nonnull Runnable r) {
+        requireNonNull(r);
+        Thread t = new Thread(r, namePrefix + threadNumber.getAndIncrement());
 
         if (!t.isDaemon()) {
             t.setDaemon(true);
