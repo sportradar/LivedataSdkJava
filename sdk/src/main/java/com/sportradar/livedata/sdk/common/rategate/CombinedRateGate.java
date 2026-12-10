@@ -4,19 +4,21 @@
 
 package com.sportradar.livedata.sdk.common.rategate;
 
+import com.sportradar.livedata.sdk.common.classes.DaemonThreadFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.joda.time.Duration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.HashSet;
 import java.util.concurrent.Phaser;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
 
+@Slf4j
 public class CombinedRateGate extends RateGateBase implements RateGate {
 
-    private final static Logger logger = LoggerFactory.getLogger(CombinedRateGate.class);
+    private static final DaemonThreadFactory PASS_ALL_GATES_THREAD_FACTORY =
+            new DaemonThreadFactory("combined-rate-gate");
+
     private final RateGate[] rateGates;
     private final HashSet<Integer> listnerData;
 
@@ -34,20 +36,17 @@ public class CombinedRateGate extends RateGateBase implements RateGate {
             final int ii = i;
             checkNotNull(r);
 
-            r.setListener(new RateGateListener() {
-                @Override
-                public void onRateGatePassed(int amount) {
-                    synchronized (listenerLock) {
-                        listnerData.add(ii);
+            r.setListener(amount -> {
+                synchronized (listenerLock) {
+                    listnerData.add(ii);
 
-                        if (listnerData.size() == rateGates.length) {
-                            // Collected data from all rategates
-                            if (listener != null) {
-                                listener.onRateGatePassed(amount);
-                            }
-
-                            listnerData.clear();
+                    if (listnerData.size() == rateGates.length) {
+                        // Collected data from all rategates
+                        if (listener != null) {
+                            listener.onRateGatePassed(amount);
                         }
+
+                        listnerData.clear();
                     }
                 }
             });
@@ -57,18 +56,7 @@ public class CombinedRateGate extends RateGateBase implements RateGate {
         this.rateGates = rateGates;
     }
 
-    /**
-     * Constuct a combined rategate.
-     *
-     * @param r1 - first rategate
-     * @param r2 - second rategate
-     */
-    public CombinedRateGate(final RateGate r1, final RateGate r2) {
-        this(new RateGate[]{r1, r2});
-    }
-
-
-    private class OperationResult {
+    private static class OperationResult {
 
         private boolean success;
         private boolean interrupted;
@@ -94,42 +82,20 @@ public class CombinedRateGate extends RateGateBase implements RateGate {
         }
     }
 
+    @FunctionalInterface
+    private interface GateOperation {
+
+        boolean pass(RateGate rateGate) throws InterruptedException;
+    }
+
     @Override
     public void waitToProceed(final int amount) throws InterruptedException {
         checkArgument(amount > 0);
 
-        final Phaser phaser = new Phaser(1) {
-            protected boolean onAdvance(int phase, int registeredParties) {
-                return phase >= 2 || registeredParties == 0;
-            }
-        };
-
-        final OperationResult result = new OperationResult();
-
-        for (final RateGate rateGate : rateGates) {
-            phaser.register();
-            new Thread() {
-                public void run() {
-                    phaser.arriveAndAwaitAdvance();
-                    try {
-                        rateGate.waitToProceed(amount);
-                        result.addSuccess(true);
-                    } catch (InterruptedException e) {
-                        logger.warn("Caught exception", e);
-                        result.setInterrupted();
-                    }
-
-                    phaser.arriveAndDeregister();
-                }
-            }.start();
-        }
-
-        phaser.arriveAndAwaitAdvance();
-        phaser.arriveAndAwaitAdvance();
-
-        if (result.isInterrupted()) {
-            throw new InterruptedException();
-        }
+        passAllGates(rateGate -> {
+            rateGate.waitToProceed(amount);
+            return true;
+        });
     }
 
     /**
@@ -148,7 +114,20 @@ public class CombinedRateGate extends RateGateBase implements RateGate {
 
         checkArgument(amount > 0);
 
+        return passAllGates(rateGate -> rateGate.waitToProceed(amount, wait));
+    }
+
+    /**
+     * Runs the operation against all combined rate gates in parallel and waits until all of them
+     * have completed.
+     *
+     * @param operation the operation to run against each rate gate
+     * @return true when the operation succeeded for all rate gates; false otherwise
+     * @throws InterruptedException when the operation was interrupted for any of the rate gates
+     */
+    private boolean passAllGates(final GateOperation operation) throws InterruptedException {
         final Phaser phaser = new Phaser(1) {
+            @Override
             protected boolean onAdvance(int phase, int registeredParties) {
                 return phase >= 2 || registeredParties == 0;
             }
@@ -158,19 +137,18 @@ public class CombinedRateGate extends RateGateBase implements RateGate {
 
         for (final RateGate rateGate : rateGates) {
             phaser.register();
-            new Thread() {
-                public void run() {
-                    phaser.arriveAndAwaitAdvance();
-                    try {
-                        result.addSuccess(rateGate.waitToProceed(amount, wait));
-                    } catch (InterruptedException e) {
-                        logger.warn("Caught exception", e);
-                        result.setInterrupted();
-                    }
-
-                    phaser.arriveAndDeregister();
+            PASS_ALL_GATES_THREAD_FACTORY.newThread(() -> {
+                phaser.arriveAndAwaitAdvance();
+                try {
+                    result.addSuccess(operation.pass(rateGate));
+                } catch (InterruptedException e) {
+                    log.warn("Caught exception", e);
+                    result.setInterrupted();
+                    Thread.currentThread().interrupt();
                 }
-            }.start();
+
+                phaser.arriveAndDeregister();
+            }).start();
         }
 
         phaser.arriveAndAwaitAdvance();

@@ -5,8 +5,6 @@ import com.sportradar.livedata.sdk.common.timer.TimeProvider;
 import org.joda.time.DateTime;
 import org.joda.time.Duration;
 
-import java.util.Date;
-
 import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
 
 /**
@@ -30,11 +28,6 @@ public class FakeTimeProvider extends TimeProvider {
     @Override
     public DateTime getCurrentTime() {
         return fakeTime;
-    }
-
-    @Override
-    public Date getDate() {
-        return getCurrentTime().toDate();
     }
 
     @Override

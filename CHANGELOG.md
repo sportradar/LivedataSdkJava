@@ -2,6 +2,16 @@
 Livedata SDK is a client library that enables easier integration with the Livescout XML feed. SDK exposes XML feed service interface in a more user-friendly way and isolates the client from having to do XML feed parsing, proper connection handling, error recovery, event queuing and dispatching. 
 It also makes a client solution more stable and robust when it comes to feed handling, especially with the release of new and updated XML feed version.* ScoutFeedType extended with new type - PARTIAL
 
+**2.0.23 (2026-11-27)**
+* java-jwt replaced by nimbus-jose-jwt for Private Key JWT client assertion signing
+* Jackson 2 (com.fasterxml.jackson.core:jackson-databind) replaced by Jackson 3 (tools.jackson.core:jackson-databind)
+* JAXB implementation com.sun.xml.bind:jaxb-impl replaced by org.glassfish.jaxb:jaxb-runtime
+* Unused dependencies removed: commons-io, xercesImpl, logback-access, guice-throwingproviders
+* fatjar-shaded: com.nimbusds relocated under com.sportradar.shaded
+* TimeProviderBase.getDate() and getFutureDate(long) deprecated for removal; use getDateTime() instead
+* Bugfix: thread interrupt status is preserved when SDK internals catch InterruptedException
+* Vulnerable dependencies upgraded (logback 1.6.7, guava 33.8.0-jre, commons-lang3 3.22.0, httpclient5 5.6.5)
+
 **2.0.22 (2026-09-30)**
 * Attributes shotmakeprobability and offensivereboundchance added for Event POSSIBLE_SHOT(2378)
 * Attributes homeplayerpositions and awayplayerpositions added for Event TEAM_PLAYER_POSITIONS(1867)

@@ -7,7 +7,6 @@ package com.sportradar.livedata.sdk.common;
 import com.sportradar.livedata.sdk.common.classes.BlockingList;
 import com.sportradar.livedata.sdk.common.timer.PeriodicTimer;
 import com.sportradar.livedata.sdk.common.timer.Timer;
-import com.sportradar.livedata.sdk.common.timer.TimerListener;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,8 +16,8 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.Executors;
 
 import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
  * Unit tests for the {@link PeriodicTimerTest} class.
@@ -33,8 +32,8 @@ class PeriodicTimerTest {
     }
 
     @Test
-    void elapsesExpectedNumberOfTimes() throws InterruptedException {
-        driver.receiveEvents(200, 5);
+    void elapsesExpectedNumberOfTimes() {
+        assertThatCode(() -> driver.receiveEvents(200, 5)).doesNotThrowAnyException();
     }
 
     @Test
@@ -48,19 +47,23 @@ class PeriodicTimerTest {
     }
 
     @Test
-    void timerCanBeReused() throws InterruptedException {
-        driver.receiveEvents(200, 5);
-        driver.receiveEvents(200, 5);
+    void timerCanBeReused() {
+        assertThatCode(() -> {
+            driver.receiveEvents(200, 5);
+            driver.receiveEvents(200, 5);
+        }).doesNotThrowAnyException();
     }
 
     @Test
     void timerDoesNotThrowWhenStoppedMultipleTimes() {
         Timer timer = new PeriodicTimer(Executors.newScheduledThreadPool(1));
-        timer.stop();
-        timer.stop();
+        assertThatCode(() -> {
+            timer.stop();
+            timer.stop();
+        }).doesNotThrowAnyException();
     }
 
-    private class PeriodicTimerDriver {
+    private static class PeriodicTimerDriver {
 
         private final Logger logger = LoggerFactory.getLogger(PeriodicTimerDriver.class);
         private final long tolerance = 100;
@@ -72,12 +75,9 @@ class PeriodicTimerTest {
             checkNotNull(timer, "The timer cannot be a null reference");
 
             this.timer = timer;
-            this.timer.setListener(new TimerListener() {
-                @Override
-                public void onTick() {
-                    logger.debug("tick event raised");
-                    events.add("tick");
-                }
+            this.timer.setListener(() -> {
+                logger.debug("tick event raised");
+                events.add("tick");
             });
         }
 
@@ -97,7 +97,7 @@ class PeriodicTimerTest {
             Thread.sleep(initialDelay - tolerance);
             timer.stop();
             Thread.sleep(initialDelay);
-            assertThat(events.size(), is(0));
+            assertThat(events.size()).isZero();
         }
 
         public void stopsBeforeFirstEvent(long initialDelay, long period) throws InterruptedException {
@@ -106,7 +106,7 @@ class PeriodicTimerTest {
             timer.stop();
             Thread.sleep(initialDelay);
 
-            assertThat(events.size(), is(0));
+            assertThat(events.size()).isZero();
         }
     }
 }

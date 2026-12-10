@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
 
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MatchingFilterTest {
 
@@ -27,7 +26,7 @@ class MatchingFilterTest {
     void testNeutralFilterReply() {
         Marker marker = null;
         FilterReply filterReply = matchingFilter.decide(marker, null, null, null, null, null);
-        assertThat(filterReply, equalTo(FilterReply.NEUTRAL));
+        assertThat(filterReply).isEqualTo(FilterReply.NEUTRAL);
     }
 
     @Test
@@ -37,7 +36,7 @@ class MatchingFilterTest {
         Marker marker = MarkerFactory.getMarker(markerString);
         matchingFilter.start();
         FilterReply filterReply = matchingFilter.decide(marker, null, null, null, null, null);
-        assertThat(filterReply, equalTo(FilterReply.DENY));
+        assertThat(filterReply).isEqualTo(FilterReply.DENY);
     }
 
     @Test
@@ -49,7 +48,7 @@ class MatchingFilterTest {
         matchingFilter.setMarker(markerString);
         Marker marker = MarkerFactory.getMarker(markerString);
         FilterReply filterReply = matchingFilter.decide(marker, null, null, null, null, null);
-        assertThat(filterReply, equalTo(FilterReply.ACCEPT));
+        assertThat(filterReply).isEqualTo(FilterReply.ACCEPT);
     }
 
     @Test
@@ -60,7 +59,7 @@ class MatchingFilterTest {
         matchingFilter.setIsWhitelist(true);
         Marker marker = MarkerFactory.getMarker(markerString);
         FilterReply filterReply = matchingFilter.decide(marker, null, null, null, null, null);
-        assertThat(filterReply, equalTo(FilterReply.ACCEPT));
+        assertThat(filterReply).isEqualTo(FilterReply.ACCEPT);
     }
 
     @Test
@@ -73,6 +72,6 @@ class MatchingFilterTest {
         matchingFilter.setMarker(markerString);
         Marker marker = MarkerFactory.getMarker(markerString);
         FilterReply filterReply = matchingFilter.decide(marker, null, null, null, null, null);
-        assertThat(filterReply, equalTo(FilterReply.DENY));
+        assertThat(filterReply).isEqualTo(FilterReply.DENY);
     }
 }

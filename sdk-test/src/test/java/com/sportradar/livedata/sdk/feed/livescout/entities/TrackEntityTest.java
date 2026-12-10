@@ -6,8 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static com.sportradar.livedata.sdk.common.classes.Nulls.hasNotNulls;
-import static org.hamcrest.CoreMatchers.equalTo;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class TrackEntityTest {
@@ -30,20 +29,20 @@ public class TrackEntityTest {
         TrackEntity.apply(input, result);
 
         TrackEntity expected = hasNotNulls(x, y, z) ? new TrackEntity(x, y, z) : null;
-        assertThat(result.getTrack(), equalTo(expected));
+        assertThat(result.getTrack()).isEqualTo(expected);
     }
 
     @Test
     void apply_Null_Income_Test() {
-        assertThrows(Exception.class, () -> {
-            TrackEntity.apply(new Event(), null);
-        });
+        assertThrows(Exception.class, () ->
+            TrackEntity.apply(new Event(), null)
+        );
     }
 
     @Test
     void apply_Null_Outcome_Test() {
-        assertThrows(Exception.class, () -> {
-            TrackEntity.apply(null, new ScoutEventEntity());
-        });
+        assertThrows(Exception.class, () ->
+            TrackEntity.apply(null, new ScoutEventEntity())
+        );
     }
 }

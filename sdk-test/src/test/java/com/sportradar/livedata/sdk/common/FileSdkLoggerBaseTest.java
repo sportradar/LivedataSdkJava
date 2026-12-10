@@ -17,7 +17,6 @@ import com.sportradar.livedata.sdk.common.timer.TimeProvider;
 import com.sportradar.livedata.sdk.common.timer.Timer;
 import com.sportradar.livedata.sdk.feed.common.entities.EventIdentifier;
 import org.apache.commons.lang3.ArrayUtils;
-import org.hamcrest.CoreMatchers;
 import org.joda.time.DateTime;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.AfterEach;
@@ -34,19 +33,18 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 @SuppressWarnings("ResultOfMethodCallIgnored")
 public class FileSdkLoggerBaseTest {
+
+    private static final String ROOT_NS = FileSdkLogger.ROOT_NS + ".logger";
 
     private final String tmpLogPath = System.getProperty("java.io.tmpdir") + File.separator + "logs";
     @TempDir
@@ -54,7 +52,6 @@ public class FileSdkLoggerBaseTest {
     private File tmpDirectory;
     private LoggerSettings loggerSettings;
     private FileSdkLogger fileSdkLogger;
-    private final String ROOT_NS = FileSdkLogger.ROOT_NS +".logger";
     private DummyLBAppender listAppender;
     private Logger invalidMessageLogger;
     protected Logger trafficLogger;
@@ -101,9 +98,9 @@ public class FileSdkLoggerBaseTest {
         final String markerNameWithDotPlusDot = "." + markerName + ".";
 
         Logger sdkRootLogger = loggerContext.getLogger(ROOT_NS + ".common");
-        assertThat(sdkRootLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(sdkRootLogger).isInstanceOf(Logger.class);
         Logger sdkRootMarkerLogger = loggerContext.getLogger(ROOT_NS + markerNameWithDot);
-        assertThat(sdkRootMarkerLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(sdkRootMarkerLogger).isInstanceOf(Logger.class);
         invalidMessageLogger = getLogger(fileSdkLogger, ROOT_NS + markerNameWithDotPlusDot + SdkLogAppenderType.INVALID_MSG.getFileName());
         trafficLogger = getLogger(fileSdkLogger, ROOT_NS + markerNameWithDotPlusDot + SdkLogAppenderType.TRAFFIC.getFileName());
         clientInteractionLogger = getLogger(fileSdkLogger, ROOT_NS + markerNameWithDotPlusDot + SdkLogAppenderType.CLIENT_INTERACTION.getFileName());
@@ -145,34 +142,34 @@ public class FileSdkLoggerBaseTest {
 
     @Test
     void testLogTraffic() {
-        assertThat(trafficLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(trafficLogger).isInstanceOf(Logger.class);
         boolean result = fileSdkLogger.isLevelEnabled(Level.INFO, SdkLogAppenderType.TRAFFIC);
-        assertThat(result, is(true));
+        assertThat(result).isTrue();
 
         final String outMessage = "test out traffic";
         final String outMessagePrefix = "-> ";
 
         fileSdkLogger.logTraffic(true, outMessage);
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(1));
+        assertThat(loggingEvents).hasSize(1);
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(outMessagePrefix + outMessage, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(Level.INFO));
+        assertThat(event.getFormattedMessage()).isEqualTo(outMessagePrefix + outMessage);
+        assertThat(event.getLevel()).isEqualTo(Level.INFO);
 
         final String inMessage = "test in traffic";
         final String inMessagePrefix = "<- ";
         fileSdkLogger.logTraffic(false, inMessage);
-        assertThat(loggingEvents.size(), is(2));
+        assertThat(loggingEvents).hasSize(2);
         event = loggingEvents.get(1);
-        assertThat(inMessagePrefix + inMessage, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(Level.INFO));
+        assertThat(event.getFormattedMessage()).isEqualTo(inMessagePrefix + inMessage);
+        assertThat(event.getLevel()).isEqualTo(Level.INFO);
     }
 
     @Test
     void testLogClientInteraction() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
         boolean result = fileSdkLogger.isLevelEnabled(Level.INFO, SdkLogAppenderType.CLIENT_INTERACTION);
-        assertThat(result, is(true));
+        assertThat(result).isTrue();
 
         final String messagePrefix = "";
         final String message = "test client interaction message 123";
@@ -180,52 +177,52 @@ public class FileSdkLoggerBaseTest {
         fileSdkLogger.logClientInteraction(level, message);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(1));
+        assertThat(loggingEvents).hasSize(1);
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(messagePrefix + message, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getFormattedMessage()).isEqualTo(messagePrefix + message);
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 
     @Test
     void testLogAlert() {
-        assertThat(alertLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(alertLogger).isInstanceOf(Logger.class);
         boolean result = fileSdkLogger.isLevelEnabled(Level.INFO, SdkLogAppenderType.ALERT);
-        assertThat(result, is(true));
+        assertThat(result).isTrue();
 
         final String message = "test 123 alert logger";
         Level level = Level.INFO;
         fileSdkLogger.logAlert(level, message);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(1));
+        assertThat(loggingEvents).hasSize(1);
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(message, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getFormattedMessage()).isEqualTo(message);
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 
 
 
     @Test
     void testLogInvalidMessage() {
-        assertThat(invalidMessageLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(invalidMessageLogger).isInstanceOf(Logger.class);
 
         final String message = "test 123 invalid message logger";
         Level level = Level.INFO;
         fileSdkLogger.logInvalidMessage(level, message);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(1));
+        assertThat(loggingEvents).hasSize(1);
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(message, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getFormattedMessage()).isEqualTo(message);
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 
     @Test
     void testLogClientInteractionExceptionMessage() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(0));
+        assertThat(loggingEvents).isEmpty();
 
         Level level = Level.INFO;
         String message = "client interaction with exception message";
@@ -234,20 +231,20 @@ public class FileSdkLoggerBaseTest {
         } catch (IllegalArgumentException exception) {
             fileSdkLogger.logClientInteraction(level, message, exception);
             loggingEvents = listAppender.list;
-            assertThat(loggingEvents.size(), is(1));
+            assertThat(loggingEvents).hasSize(1);
 
             ILoggingEvent event = loggingEvents.get(0);
-            assertThat(message, equalTo(event.getFormattedMessage()));
-            assertThat(event.getLevel(), equalTo(level));
+            assertThat(event.getFormattedMessage()).isEqualTo(message);
+            assertThat(event.getLevel()).isEqualTo(level);
         }
     }
 
     @Test
     void testLogClientInteractionDurationIsZero() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(0));
+        assertThat(loggingEvents).isEmpty();
 
         Level level = Level.INFO;
         String message = "client interaction with duration message";
@@ -258,20 +255,20 @@ public class FileSdkLoggerBaseTest {
         } catch (IllegalArgumentException exception) {
             fileSdkLogger.logClientInteraction(level, message, Duration.ZERO, exception);
             loggingEvents = listAppender.list;
-            assertThat(loggingEvents.size(), is(1));
+            assertThat(loggingEvents).hasSize(1);
 
             event = loggingEvents.get(0);
-            assertThat(event.getFormattedMessage(), equalTo(message));
-            assertThat(event.getLevel(), equalTo(level));
+            assertThat(event.getFormattedMessage()).isEqualTo(message);
+            assertThat(event.getLevel()).isEqualTo(level);
         }
     }
 
     @Test
     void testLogClientInteractionDurationIs1324() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(0));
+        assertThat(loggingEvents).isEmpty();
 
         Level level = Level.INFO;
         String message;
@@ -282,20 +279,20 @@ public class FileSdkLoggerBaseTest {
         } catch (IllegalArgumentException exception) {
             message = "duration message";
             fileSdkLogger.logClientInteraction(level, message, Duration.millis(1324), exception);
-            assertThat(loggingEvents.size(), is(1));
+            assertThat(loggingEvents).hasSize(1);
 
             event = loggingEvents.get(0);
-            assertThat(event.getFormattedMessage(),equalTo("[Elapsed 1.324] " + message));
-            assertThat(event.getLevel(), equalTo(level));
+            assertThat(event.getFormattedMessage()).isEqualTo("[Elapsed 1.324] " + message);
+            assertThat(event.getLevel()).isEqualTo(level);
         }
     }
 
     @Test
     void testLogClientInteractionDurationIsNull() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(0));
+        assertThat(loggingEvents).isEmpty();
 
         Level level = Level.INFO;
         String message = "client interaction with duration is null";
@@ -303,16 +300,16 @@ public class FileSdkLoggerBaseTest {
         fileSdkLogger.logClientInteraction(level, message, interval, null);
 
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(message, equalTo(event.getFormattedMessage()));
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getFormattedMessage()).isEqualTo(message);
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 
     @Test
     void testLogClientInteractionWithEmptyArray() {
-        assertThat(clientInteractionLogger, CoreMatchers.instanceOf(Logger.class));
+        assertThat(clientInteractionLogger).isInstanceOf(Logger.class);
 
         List<ILoggingEvent> loggingEvents = listAppender.list;
-        assertThat(loggingEvents.size(), is(0));
+        assertThat(loggingEvents).isEmpty();
 
         Level level = Level.INFO;
         EventIdentifier[] eventsIds = {};
@@ -320,9 +317,9 @@ public class FileSdkLoggerBaseTest {
         fileSdkLogger.logClientInteraction(level, message);
 
         ILoggingEvent event = loggingEvents.get(0);
-        assertThat(message, equalTo(event.getFormattedMessage()));
-        assertThat(event.getFormattedMessage(), equalTo("Empty: {}"));
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getFormattedMessage()).isEqualTo(message);
+        assertThat(event.getFormattedMessage()).isEqualTo("Empty: {}");
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 
     @Test
@@ -340,7 +337,7 @@ public class FileSdkLoggerBaseTest {
     @Test
     void testLoggerLevelIsEmp() {
         Level level = FileSdkLogger.getLevel("foo bar");
-        assertThat(level, equalTo(Level.OFF));
+        assertThat(level).isEqualTo(Level.OFF);
     }
 
     @Test
@@ -348,7 +345,7 @@ public class FileSdkLoggerBaseTest {
         SdkLogAppenderType appenderTypeAlert = SdkLogAppenderType.ALERT;
         final String markerName = "marker";
         String appenderName = SdkLogAppenderType.getAppenderName(appenderTypeAlert, markerName);
-        assertThat(appenderName, equalTo(SdkLogAppenderType.resolveAppenderName(appenderTypeAlert, markerName)));
+        assertThat(appenderName).isEqualTo(SdkLogAppenderType.resolveAppenderName(appenderTypeAlert, markerName));
     }
 
     @Test
@@ -364,14 +361,14 @@ public class FileSdkLoggerBaseTest {
         SdkLogAppenderType appenderType = SdkLogAppenderType.TRAFFIC;
         final String markerName = "LiveOdds";
         Marker marker = appenderType.getMarker(markerName);
-        assertThat(marker, not(equalTo(null)));
+        assertThat(marker).isNotNull();
     }
 
     @Test
     void testGetAppenderType_InvalidCharacters() {
         final SdkLogAppenderType inputAppenderType = SdkLogAppenderType.ALERT;
         SdkLogAppenderType outputAppenderType = FileSdkLogger.getAppenderType(FileSdkLogger.ROOT_NS + inputAppenderType.name() + "\"[!@#$%^");
-        assertThat(outputAppenderType, equalTo(inputAppenderType));
+        assertThat(outputAppenderType).isEqualTo(inputAppenderType);
     }
 
     @Test
@@ -398,11 +395,6 @@ public class FileSdkLoggerBaseTest {
             }
 
             @Override
-            public Date getDate() {
-                return getCurrentTime().toDate();
-            }
-
-            @Override
             public DateTime getDateTime() {
                 return getCurrentTime();
             }
@@ -421,10 +413,10 @@ public class FileSdkLoggerBaseTest {
         getFilesOrDirectories.setAccessible(true);
         String[] files = (String[]) getFilesOrDirectories.invoke(fileSdkLogger, trafficLogPath, false);
         Arrays.sort(files);
-        assertThat(files.length, is(3));
-        assertThat(files[0], CoreMatchers.endsWith(File.separator + trafficLogFile.getName()));
-        assertThat(files[1], CoreMatchers.endsWith(File.separator + logFile.getName()));
-        assertThat(files[2], CoreMatchers.endsWith(File.separator + zipFile.getName()));
+        assertThat(files).hasSize(3);
+        assertThat(files[0]).endsWith(File.separator + trafficLogFile.getName());
+        assertThat(files[1]).endsWith(File.separator + logFile.getName());
+        assertThat(files[2]).endsWith(File.separator + zipFile.getName());
 
         TimeProvider.setCurrent(new FakeTimeProvider());
         setOldDate(logFile);
@@ -433,12 +425,12 @@ public class FileSdkLoggerBaseTest {
 
         String[] trafficFiles = trafficDirectory.list();
         Assertions.assertNotNull(trafficFiles);
-        assertThat(trafficFiles.length, is(0));
+        assertThat(trafficFiles).isEmpty();
     }
 
     private File createFile(final String directoryPath, final String fileName) throws Exception {
-        File directory = new File(directoryPath);
-        directory.mkdirs();
+        File fileDirectory = new File(directoryPath);
+        fileDirectory.mkdirs();
         File file = new File(directoryPath + File.separator + fileName);
         FileOutputStream fileOutputStream = new FileOutputStream(file.getAbsolutePath());
         fileOutputStream.write(("foo in bar text" + fileName).getBytes());

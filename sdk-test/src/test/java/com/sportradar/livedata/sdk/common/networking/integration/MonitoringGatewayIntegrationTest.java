@@ -16,16 +16,11 @@ import com.sportradar.livedata.sdk.proto.dto.OutgoingMessage;
 import com.sportradar.livedata.sdk.util.FakeServer;
 import com.sportradar.livedata.sdk.util.TcpServer;
 import org.apache.commons.net.DefaultSocketFactory;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.Sequence;
-import org.jmock.States;
-import org.jmock.junit5.JUnit5Mockery;
-import org.jmock.lib.concurrent.Synchroniser;
 import org.joda.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -38,6 +33,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+
 /**
  * Integration tests for the {@link ConnectionMonitoringGateway} class
  */
@@ -45,15 +47,9 @@ import java.util.concurrent.ScheduledExecutorService;
 @Disabled
 class MonitoringGatewayIntegrationTest {
 
-    private final Synchroniser synchroniser = new Synchroniser();
+    private static final long TIMEOUT_MS = 3000;
 
-    private final Mockery context = new JUnit5Mockery() {{
-        setThreadingPolicy(synchroniser);
-    }};
-
-    private final GatewayListener clientListener = context.mock(GatewayListener.class);
-    private final States clientState = context.states("clientState");
-    private final Sequence sequence = context.sequence("sequence");
+    private final GatewayListener clientListener = mock(GatewayListener.class);
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
 
@@ -84,22 +80,11 @@ class MonitoringGatewayIntegrationTest {
     @SuppressWarnings("unused") // not used but may be needed in future
     @Timeout(3)
     public void gatewayConnectsToTheServerWhenServerStarted() throws IOException, InterruptedException {
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-
-            oneOf(clientListener).onDisconnected(with(any(Exception.class)));
-            when(clientState.is("connected"));
-            then(clientState.is("disconnected"));
-
-
-        }});
-
         serverDriver.scheduleStart(1500);
         client.connect();
         serverDriver.waitForServerToStart(2000);
 
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
 
         client.disconnect(false);
         serverDriver.stop();
@@ -108,71 +93,45 @@ class MonitoringGatewayIntegrationTest {
     @Test
     @Timeout(3)
     void gatewayDetectWhenServerDropsTheConnection() throws IOException, InterruptedException {
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-
-            oneOf(clientListener).onDisconnected(with(any(Exception.class)));
-            then(clientState.is("disconnected"));
-        }});
-
         serverDriver.start();
         client.connect();
 
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
         serverDriver.stop();
-        synchroniser.waitUntil(clientState.is("disconnected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onDisconnected(any());
         client.disconnect(false);
     }
 
     @Test
     @Timeout(3)
     void gatewayReconnectsIfConnectionClosed() throws IOException, InterruptedException {
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-            inSequence(sequence);
-
-            atLeast(1).of(clientListener).onDisconnected(with(any(Exception.class)));
-            then(clientState.is("disconnected"));
-            inSequence(sequence);
-
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-        }});
-
         serverDriver.start();
         client.connect();
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
 
         serverDriver.disconnectClient();
-        synchroniser.waitUntil(clientState.is("disconnected"));
+        verify(clientListener, timeout(TIMEOUT_MS).atLeastOnce()).onDisconnected(any());
 
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS).times(2)).onConnected();
         client.disconnect(false);
         serverDriver.stop();
+
+        InOrder inOrder = inOrder(clientListener);
+        inOrder.verify(clientListener).onConnected();
+        inOrder.verify(clientListener, atLeastOnce()).onDisconnected(any());
+        inOrder.verify(clientListener).onConnected();
 
     }
 
     @Test
     @Timeout(3)
     void gatewayReceivesData() throws IOException, InterruptedException, SdkException {
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-
-            oneOf(clientListener).onDataReceived(with(any(InputStream.class)));
-            then(clientState.is("data_received"));
-
-            allowing(clientListener).onDisconnected(with(any(Exception.class)));
-        }});
-
         serverDriver.start();
         client.connect();
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
 
         serverDriver.sendMessage();
-        synchroniser.waitUntil(clientState.is("data_received"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onDataReceived(any(InputStream.class));
 
         client.disconnect(false);
         serverDriver.stop();
@@ -185,60 +144,35 @@ class MonitoringGatewayIntegrationTest {
         if (DevHelper.isDebuggerAttached()) {
             return;
         }
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-            inSequence(sequence);
-
-            oneOf(clientListener).onDisconnected(with(any(Exception.class)));
-            then(clientState.is("disconnected"));
-            inSequence(sequence);
-
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-            inSequence(sequence);
-
-            oneOf(clientListener).onDisconnected(with(any(Exception.class)));
-            then(clientState.is("disconnected"));
-            inSequence(sequence);
-
-
-        }});
-
         serverDriver.start();
         client.connect();
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
 
         //The client should automatically disconnect because it doesn't receive alive message
-        synchroniser.waitUntil(clientState.is("disconnected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onDisconnected(any());
 
         //The client should automatically connect because of the auto-reconnect functionality
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS).times(2)).onConnected();
 
         client.disconnect(false);
         serverDriver.stop();
+
+        InOrder inOrder = inOrder(clientListener);
+        inOrder.verify(clientListener).onConnected();
+        inOrder.verify(clientListener).onDisconnected(any());
+        inOrder.verify(clientListener).onConnected();
     }
 
     @Test
     @Timeout(3)
     void gatewayDoesNotDisconnectIfReceivingAliveMessages() throws IOException, InterruptedException {
-        context.checking(new Expectations() {{
-            oneOf(clientListener).onConnected();
-            then(clientState.is("connected"));
-
-            oneOf(clientListener).onDataReceived(with(any(InputStream.class)));
-            then(clientState.is("data_received"));
-
-            allowing(clientListener).onDisconnected(with(any(Exception.class)));
-        }});
-
         serverDriver.start();
         client.connect();
 
-        synchroniser.waitUntil(clientState.is("connected"));
+        verify(clientListener, timeout(TIMEOUT_MS)).onConnected();
         serverDriver.startSendingAliveMessage();
 
-        synchroniser.waitUntil(clientState.is("data_received"), 500);
+        verify(clientListener, timeout(500)).onDataReceived(any(InputStream.class));
         serverDriver.stopSendingAliveMessage();
 
         client.disconnect(false);

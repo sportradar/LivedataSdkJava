@@ -21,9 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.lessThan;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class LoggingEntityEventHandlerBase {
 
@@ -58,7 +56,7 @@ public class LoggingEntityEventHandlerBase {
 
     protected void assertEqualMessage(Level level, String message) {
         List<ILoggingEvent> list = listAppender.list;
-        assertThat(list.size(), equalTo(1));
+        assertThat(list).hasSize(1);
         ILoggingEvent event = list.get(0);
         String eventMessage = event.getFormattedMessage();
         Matcher matcher = elapsedPattern.matcher(message);
@@ -72,11 +70,11 @@ public class LoggingEntityEventHandlerBase {
             if (elapsed < ELAPSED_MAX) {
                 String replacedMessage = eventMessage.substring(0, startPos)
                         + "0" + eventMessage.substring(endPos);
-                assertThat(message, equalTo(replacedMessage));
+                assertThat(message).isEqualTo(replacedMessage);
             } else {
-                assertThat(elapsed, lessThan(ELAPSED_MAX));
+                assertThat(elapsed).isLessThan(ELAPSED_MAX);
             }
         }
-        assertThat(event.getLevel(), equalTo(level));
+        assertThat(event.getLevel()).isEqualTo(level);
     }
 }

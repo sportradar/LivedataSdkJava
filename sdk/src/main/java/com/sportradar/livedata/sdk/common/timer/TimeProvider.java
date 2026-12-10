@@ -22,6 +22,6 @@ public abstract class TimeProvider extends TimeProviderBase {
     public static void setCurrent(TimeProvider provider) {
         checkNotNull(provider, "The provider cannot be a null reference");
 
-        current = provider;
+        TimeProviderBase.setCurrent(provider);
     }
 }

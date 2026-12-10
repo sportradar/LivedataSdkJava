@@ -2,64 +2,49 @@ package com.sportradar.livedata.sdk.common.networking.integration;
 
 import com.sportradar.livedata.sdk.util.NetworkServerListener;
 import com.sportradar.livedata.sdk.util.TcpServer;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.States;
-import org.jmock.junit5.JUnit5Mockery;
-import org.jmock.lib.concurrent.Synchroniser;
 import org.junit.jupiter.api.*;
+import org.mockito.InOrder;
 
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+
 @Disabled
 class FakeServerTest {
 
-    private final Synchroniser synchroniser = new Synchroniser();
-
-    private final Mockery context = new JUnit5Mockery() {{
-        setThreadingPolicy(synchroniser);
-    }};
-
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
-    private final NetworkServerListener listener = context.mock(NetworkServerListener.class);
-
-    private final States serverState = context.states("serverState");
+    private final NetworkServerListener listener = mock(NetworkServerListener.class);
 
     private TcpServer server;
 
     @BeforeEach
-    public void setUp() throws IOException {
+    void setUp() {
         server = new TcpServer(executor, 5051);
         server.setListener(listener);
     }
 
     @AfterEach
-    public void tearDown() throws InterruptedException {
+    void tearDown() {
         executor.shutdown();
-        executor.awaitTermination(1, TimeUnit.SECONDS);
     }
 
     @Test
     @Timeout(value = 500, unit = TimeUnit.MILLISECONDS)
-    void serverNotifiesWhenStartedOrStopped() throws InterruptedException, IOException {
-        serverState.startsAs("none");
-        context.checking(new Expectations() {{
-            oneOf(listener).onStarted();
-            when(serverState.is("none"));
-            then(serverState.is("started"));
-
-            oneOf(listener).onStopped();
-            when(serverState.is("started"));
-            then(serverState.is("stopped"));
-        }});
-
+    void serverNotifiesWhenStartedOrStopped() throws IOException {
         server.start();
-        synchroniser.waitUntil(serverState.is("started"), 100);
+        verify(listener, timeout(100)).onStarted();
         server.stop();
-        synchroniser.waitUntil(serverState.is("stopped"), 100);
+        verify(listener, timeout(100)).onStopped();
+
+        InOrder inOrder = inOrder(listener);
+        inOrder.verify(listener).onStarted();
+        inOrder.verify(listener).onStopped();
     }
 }

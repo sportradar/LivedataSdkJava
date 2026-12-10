@@ -1,5 +1,10 @@
 package com.sportradar.livedata.sdk.proto.livescout.auth;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jwt.SignedJWT;
 import com.sportradar.livedata.sdk.common.settings.AuthSettings;
 import com.sportradar.livedata.sdk.proto.dto.OutgoingMessage;
 import com.sportradar.livedata.sdk.proto.livescout.LiveScoutOutgoingMessageFactory;
@@ -22,10 +27,16 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.interfaces.RSAPrivateCrtKey;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.RSAPublicKeySpec;
 import java.time.Instant;
 import java.util.List;
 
 import static com.sportradar.livedata.sdk.common.settings.PropertyConstants.PRIVATE_KEY;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -47,6 +58,78 @@ class TokenAuthMessageProviderTest {
         when(settings.getPrivateKey()).thenReturn(PRIVATE_KEY);
 
         provider = new TokenAuthMessageProvider(factory, settings);
+    }
+
+    @Test
+    void shouldSendSignedClientAssertionWhenFetchingToken() throws Exception {
+        try (MockedStatic<HttpClients> mockedHttpClients = Mockito.mockStatic(HttpClients.class)) {
+            CloseableHttpClient mockClient = mock(CloseableHttpClient.class);
+            mockedHttpClients.when(HttpClients::createDefault).thenReturn(mockClient);
+
+            ClassicHttpResponse httpResponse = mock(ClassicHttpResponse.class);
+            HttpEntity entity = mock(HttpEntity.class);
+            InputStream stream =
+                    new ByteArrayInputStream("{\"access_token\":\"dummy-token\",\"expires_in\":3600}".getBytes());
+            when(entity.getContent()).thenReturn(stream);
+            when(httpResponse.getCode()).thenReturn(200);
+            when(httpResponse.getEntity()).thenReturn(entity);
+
+            when(mockClient.execute(any(HttpPost.class), any(HttpClientResponseHandler.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(1, HttpClientResponseHandler.class)
+                            .handleResponse(httpResponse));
+
+            OutgoingMessage outgoingMessage = mock(OutgoingMessage.class);
+            when(factory.buildLoginRequest(any(), any(), eq("dummy-token"))).thenReturn(outgoingMessage);
+
+            provider.buildLoginRequest();
+
+            ArgumentCaptor<HttpPost> httpPostCaptor = ArgumentCaptor.forClass(HttpPost.class);
+            verify(mockClient).execute(httpPostCaptor.capture(), any(HttpClientResponseHandler.class));
+
+            String entityContent = EntityUtils.toString(httpPostCaptor.getValue().getEntity());
+            @SuppressWarnings("deprecation")
+            List<NameValuePair> params = URLEncodedUtils.parse(entityContent, StandardCharsets.UTF_8);
+            String clientAssertion = params.stream()
+                    .filter(p -> "client_assertion".equals(p.getName()))
+                    .map(NameValuePair::getValue)
+                    .findFirst()
+                    .orElseThrow();
+
+            SignedJWT signedJwt = SignedJWT.parse(clientAssertion);
+            assertEquals(JWSAlgorithm.RS256, signedJwt.getHeader().getAlgorithm());
+            assertEquals(JOSEObjectType.JWT, signedJwt.getHeader().getType());
+            assertEquals("test-kid", signedJwt.getHeader().getKeyID());
+
+            var claims = signedJwt.getJWTClaimsSet();
+            assertEquals("test-client-id", claims.getIssuer());
+            assertEquals("test-client-id", claims.getSubject());
+            assertEquals(List.of("https://test.auth0.com/"), claims.getAudience());
+            assertNotNull(claims.getJWTID());
+            assertEquals(
+                    60L,
+                    claims.getExpirationTime().toInstant().getEpochSecond()
+                            - claims.getIssueTime().toInstant().getEpochSecond());
+
+            RSAPrivateCrtKey crtKey = (RSAPrivateCrtKey) PRIVATE_KEY;
+            RSAPublicKey publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA")
+                    .generatePublic(new RSAPublicKeySpec(crtKey.getModulus(), crtKey.getPublicExponent()));
+            assertTrue(signedJwt.verify(new RSASSAVerifier(publicKey)));
+        }
+    }
+
+    @Test
+    void shouldThrowIllegalStateExceptionWhenClientAssertionCannotBeSigned() {
+        RSAPrivateKey invalidKey = mock(RSAPrivateKey.class);
+        when(invalidKey.getAlgorithm()).thenReturn("RSA");
+        AuthSettings settings = mock(AuthSettings.class);
+        when(settings.getAuth0Domain()).thenReturn("https://test.auth0.com/");
+        when(settings.getPrivateKey()).thenReturn(invalidKey);
+        TokenAuthMessageProvider invalidKeyProvider = new TokenAuthMessageProvider(factory, settings);
+
+        assertThatThrownBy(invalidKeyProvider::buildLoginRequest)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Failed to sign client assertion")
+                .hasCauseInstanceOf(JOSEException.class);
     }
 
     @Test

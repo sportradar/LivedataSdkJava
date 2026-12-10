@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PropertiesParserTest {
@@ -23,7 +22,7 @@ class PropertiesParserTest {
         PropertiesParser parser = new PropertiesParser(properties);
 
         Boolean result = parser.getBooleanProperty("testBoolean");
-        assertThat(result, is(true));
+        assertThat(result).isTrue();
     }
 
     @Test
@@ -42,7 +41,7 @@ class PropertiesParserTest {
         PropertiesParser parser = new PropertiesParser(properties);
 
         Duration result = parser.getDurationProperty("testDuration");
-        assertThat(result.getMillis(), is(93784500L));
+        assertThat(result.getMillis()).isEqualTo(93784500L);
     }
 
     @Test
@@ -60,10 +59,9 @@ class PropertiesParserTest {
         PropertiesParser parser = new PropertiesParser(properties);
 
         List<LimiterData> result = parser.getLimitersProperty("limiters");
-        assertThat(result, is(notNullValue()));
-        assertThat(result.size(), is(2));
-        assertThat(result.get(0).getLimit(), is(10));
-        assertThat(result.get(0).getDuration(), is(Duration.standardSeconds(1)));
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getLimit()).isEqualTo(10);
+        assertThat(result.get(0).getDuration()).isEqualTo(Duration.standardSeconds(1));
     }
 
     @Test
@@ -73,7 +71,7 @@ class PropertiesParserTest {
         PropertiesParser parser = new PropertiesParser(properties);
 
         Set<String> result = parser.parseCSVProperty("csvKey");
-        assertThat(result, containsInAnyOrder("value1", "value2", "value3"));
+        assertThat(result).containsExactlyInAnyOrder("value1", "value2", "value3");
     }
 
     @Test
@@ -84,8 +82,8 @@ class PropertiesParserTest {
         PropertiesParser parser = new PropertiesParser(properties);
 
         RSAPrivateKey privateKey = parser.parsePrivateKey("privateKey");
-        assertThat(privateKey, is(notNullValue()));
-        assertThat(privateKey.getAlgorithm(), is("RSA"));
+        assertThat(privateKey).isNotNull();
+        assertThat(privateKey.getAlgorithm()).isEqualTo("RSA");
     }
 
     @Test

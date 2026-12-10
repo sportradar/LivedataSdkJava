@@ -12,8 +12,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.Arrays;
 import java.util.Collection;
 
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FileSdkLoggerGetLevelTest {
 
@@ -21,11 +20,11 @@ class FileSdkLoggerGetLevelTest {
     @MethodSource("getData")
     void testGetLevel(Level inputLevel) {
         Level outPutLevel = FileSdkLogger.getLevel(inputLevel.levelStr);
-        assertThat(outPutLevel, equalTo(inputLevel));
+        assertThat(outPutLevel).isEqualTo(inputLevel);
     }
 
     static Collection<Object[]> getData() {
-        Object[][] data = new Object[][]{
+        Object[][] data = {
                 {Level.ALL},
                 {Level.TRACE},
                 {Level.DEBUG},

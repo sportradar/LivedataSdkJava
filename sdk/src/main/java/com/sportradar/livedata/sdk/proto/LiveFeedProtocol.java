@@ -10,9 +10,8 @@ import com.sportradar.livedata.sdk.proto.common.*;
 import com.sportradar.livedata.sdk.proto.dto.IncomingMessage;
 import com.sportradar.livedata.sdk.proto.dto.LiveScoutLoginType;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Login;
+import lombok.extern.slf4j.Slf4j;
 import org.joda.time.Duration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import com.sportradar.livedata.sdk.proto.dto.OutgoingMessage;
 
 import java.io.IOException;
@@ -23,14 +22,10 @@ import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
 /**
  * A {@link Protocol} implementation used to connect to the live-feed.
  */
+@Slf4j
 public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMessage> {
 
-    /**
-     * The {@link Logger} implementation used for logging.
-     */
-    private static final Logger logger = LoggerFactory.getLogger(LiveFeedProtocol.class);
-
-    /**
+  /**
      * When having to wait longer than that amount of time for logging-in, just disconnect.
      */
     protected final Duration DISCONNECT_WHEN_HAVING_TO_WAIT_LONGER_THAN = Duration.standardSeconds(2);
@@ -122,7 +117,7 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
         String withNewLine = data + "\n";
 
         try {
-            logger.debug("Using the direct sendMessage");
+            log.debug("Using the direct sendMessage");
             gateway.sendData(withNewLine.getBytes(Charset.forName(messageWriter.getEncoding())));
             sdkLogger.logTraffic(true, withNewLine);
         } catch (IOException e) {
@@ -135,7 +130,6 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
      *
      * @param isRequestLimited           value indicating whether to rate-limit send requests
      * @param eventRequestRateLimitCount value indicating the number of events associated with the operation causing the rate-limiting
-     * @throws {@link ProtocolException} T rate limiter was interrupted while blocking
      */
     private boolean rateLimit(boolean isRequestLimited, int eventRequestRateLimitCount, boolean blocking) throws ProtocolException {
         try {
@@ -149,7 +143,7 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
                 } else {
                     final Duration requestWaitTime = requestLimiter.howLongToWait();
                     if (requestWaitTime.isLongerThan(Duration.millis(0))) {
-                        logger.info("Will block request for around {} ms", requestWaitTime.getMillis());
+                        log.info("Will block request for around {} ms", requestWaitTime.getMillis());
                     }
                     requestLimiter.waitToProceed();
                 }
@@ -163,13 +157,14 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
                     } else {
                         final Duration matchRequestWaitTime = matchRequestLimiter.howLongToWait(eventRequestRateLimitCount);
                         if (matchRequestWaitTime.isLongerThan(Duration.millis(0))) {
-                            logger.info("Will block match request for around {} ms", matchRequestWaitTime.getMillis());
+                            log.info("Will block match request for around {} ms", matchRequestWaitTime.getMillis());
                         }
                         matchRequestLimiter.waitToProceed(eventRequestRateLimitCount);
                     }
                 }
             }
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ProtocolException("Limiter was interrupted", e);
         }
         return true;
@@ -187,7 +182,7 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
             try {
                 sendMessage(logout, true);
             } catch (Exception e) {
-                logger.warn("Failed to send logout request. Exception:", e);
+                log.warn("Failed to send logout request. Exception:", e);
             }
         }
         super.stop();
@@ -204,13 +199,11 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
                 // Eventually we will arrive in onConnected() again and do what we have to do
                 sdkLogger.logAlert(Level.WARN, "Login limit reached, disconnecting feed");
                 gateway.disconnect(true);
-                RateGateContinuation.after(rateLimiter.getLoginLimiter()).continueWith(new Runnable() {
-                    @Override
-                    public void run() {
+                RateGateContinuation.after(rateLimiter.getLoginLimiter()).continueWith(
+                    (Runnable) () -> {
                         sdkLogger.logAlert(Level.WARN, "Login limit wait over, connecting to feed");
                         connect();
-                    }
-                });
+                    });
                 return;
             }
             if (rateLimiter.getLoginLimiter().howLongToWait().getMillis() > 0) {
@@ -221,13 +214,14 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
             try {
                 sendMessage(authMessageProvider.buildLoginRequest(), false);
             } catch (Exception e) {
-                logger.error("onConnected caught exception", e);
+                log.error("onConnected caught exception", e);
             }
         } catch (InterruptedException e) {
-            logger.error("onConnected caught exception", e);
+            log.error("onConnected caught exception", e);
 
             // Make sure we eventually reconnect
             connect();
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -252,10 +246,10 @@ public class LiveFeedProtocol extends ProtocolBase<IncomingMessage, OutgoingMess
             Login login = (Login) message;
             LiveScoutLoginType type = LiveScoutLoginType.getTypeFromLiteralValue(login.getResult());
             if(type == LiveScoutLoginType.VALID){
-                logger.debug("LOGIN_OK response received");
+                log.debug("LOGIN_OK response received");
                 notifyOnLoggedIn();
             }else{
-                logger.debug("LOGIN_FAILED: result={} | reason={} | error_code={}", login.getResult(), login.getReason(), login.getErrorcode());
+                log.debug("LOGIN_FAILED: result={} | reason={} | error_code={}", login.getResult(), login.getReason(), login.getErrorcode());
             }
         }else{
             super.onMessageParsed(message);

@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import jakarta.xml.bind.JAXBContext;
 
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+
 
 /**
  * Contains unit tests for the
@@ -17,6 +17,6 @@ class JaxbContextProviderTest {
     @Test
     void jaxbContextIsConstructed() {
         JAXBContext context = provider.get();
-        assertThat(context, notNullValue());
+        assertThat(context).isNotNull();
     }
 }

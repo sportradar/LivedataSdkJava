@@ -16,9 +16,6 @@ import com.sportradar.livedata.sdk.feed.livescout.enums.BookMatchResult;
 import com.sportradar.livedata.sdk.feed.livescout.enums.ScoutFeedType;
 import com.sportradar.livedata.sdk.feed.livescout.interfaces.LiveScoutFeed;
 import com.sportradar.livedata.sdk.feed.livescout.interfaces.LiveScoutFeedListener;
-import org.jmock.Expectations;
-import org.jmock.Mockery;
-import org.jmock.junit5.JUnit5Mockery;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,20 +24,17 @@ import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.mockito.Mockito.mock;
+
 class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
 
-    private static long eventId = 1;
-    private static boolean isEndOfBatch = false;
-    private static long sequenceNumber = 123;
-    private static long virtualGameId = 1;
-    private final int id = 1;
-    private final int dispatcherCount = 1;
-    private final Mockery context = new JUnit5Mockery();
-//    @TempDir
-//    public File tempFolder;
+    private static final long EVENT_ID = 1;
+    private static final boolean IS_END_OF_BATCH = false;
+    private static final long SEQUENCE_NUMBER = 123;
+    private static final long VIRTUAL_GAME_ID = 1;
     private EntityEventHandler entityEventHandler;
-    private LiveScoutFeedListener feedListenerMock = context.mock(LiveScoutFeedListener.class);
-    private LiveScoutFeed feedMock = context.mock(LiveScoutFeed.class);
+    private final LiveScoutFeedListener feedListenerMock = mock(LiveScoutFeedListener.class);
+    private final LiveScoutFeed feedMock = mock(LiveScoutFeed.class);
 
     public LoggingEntityEventHandlerTest() {
     }
@@ -50,15 +44,13 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     public void setUp() throws Exception {
         super.setUp();
 
-        entityEventHandler = new LoggingEntityEventHandler(
-                id,
-                dispatcherCount,
+      int id = 1;
+      int dispatcherCount = 1;
+      entityEventHandler = new LoggingEntityEventHandler(
+          id,
+          dispatcherCount,
                 feedListenerMock,
                 feedMock);
-
-        context.checking(new Expectations() {{
-            ignoring(feedListenerMock);
-        }});
     }
 
     @AfterAll
@@ -75,14 +67,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_DispatchMatchList_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchListEntity entity = EntityMock.createFake(virtualGameId, eventId, sequenceNumber, MatchListEntity.class);
+        MatchListEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListEntity.class);
         List<MatchUpdateEntity> matchUpdateEntities = new ArrayList<>();
         MatchUpdateEntity matchUpdateEntity = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(0L), null);
         matchUpdateEntities.add(matchUpdateEntity);
         CommonTestUtils.setFieldValue(MatchListEntity.class, "matches", entity, matchUpdateEntities);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchListReceived : %s", entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -95,14 +87,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_DispatchMatchList_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchListEntity entity = EntityMock.createFake(virtualGameId, eventId, sequenceNumber, MatchListEntity.class);
+        MatchListEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListEntity.class);
         List<MatchUpdateEntity> matchUpdateEntities = new ArrayList<>();
         MatchUpdateEntity matchUpdateEntity = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(0L), null);
         matchUpdateEntities.add(matchUpdateEntity);
         CommonTestUtils.setFieldValue(MatchListEntity.class, "matches", entity, matchUpdateEntities);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchListReceived #%s", matchUpdateEntities.size());
         assertEqualMessage(Level.INFO, message);
     }
@@ -110,9 +102,9 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_DispatchMatchList_InfoLevel_EmptyMatchList() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchListEntity entity = EntityMock.<MatchListEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchListEntity.class);
+        MatchListEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListEntity.class);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = "[Elapsed 0] Discarding MatchList client event notify: empty match list";
         assertEqualMessage(Level.INFO, message);
     }
@@ -120,7 +112,7 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_LineupsEntity_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        LineupsEntity entity = EntityMock.<LineupsEntity>createFake(virtualGameId, eventId, sequenceNumber, LineupsEntity.class);
+        LineupsEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, LineupsEntity.class);
         List<PlayerEntity> players = new ArrayList<>();
         PlayerEntity playerEntity = new PlayerEntity();
         players.add(playerEntity);
@@ -128,7 +120,7 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
         CommonTestUtils.setFieldValue(LineupsEntity.class, "matchId", entity, 1);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] Lineups match id : %s", 1);
         assertEqualMessage(Level.INFO, message);
     }
@@ -136,14 +128,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchBookingEntity_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchBookingEntity entity = EntityMock.<MatchBookingEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchBookingEntity.class);
+        MatchBookingEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchBookingEntity.class);
         BookMatchResult result = BookMatchResult.INVALID;
         String entityMessage = "match booking message";
         CommonTestUtils.setFieldValue(MatchBookingEntity.class, "result", entity, result);
         CommonTestUtils.setFieldValue(MatchBookingEntity.class, "message", entity, entityMessage);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] OnMatchBookingReply : %s", entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -151,14 +143,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchBookingEntity_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchBookingEntity entity = EntityMock.<MatchBookingEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchBookingEntity.class);
+        MatchBookingEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchBookingEntity.class);
         BookMatchResult result = BookMatchResult.VALID;
         String entityMessage = "match booking message";
         CommonTestUtils.setFieldValue(MatchBookingEntity.class, "result", entity, result);
         CommonTestUtils.setFieldValue(MatchBookingEntity.class, "message", entity, entityMessage);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] OnMatchBookingReply %s %s", result, entityMessage);
         assertEqualMessage(Level.INFO, message);
     }
@@ -166,14 +158,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchListUpdateEntity_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchListUpdateEntity entity = EntityMock.<MatchListUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchListUpdateEntity.class);
+        MatchListUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListUpdateEntity.class);
         List<MatchUpdateEntity> matchUpdateEntities = new ArrayList<>();
         MatchUpdateEntity matchUpdateEntity = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(0L), null);
         matchUpdateEntities.add(matchUpdateEntity);
         CommonTestUtils.setFieldValue(MatchListUpdateEntity.class, "matches", entity, matchUpdateEntities);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchListUpdateReceived : %s", entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -181,9 +173,9 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchListUpdateEntity_DebugLevel_EmptyMatchOdds() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchListUpdateEntity entity = EntityMock.<MatchListUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchListUpdateEntity.class);
+        MatchListUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListUpdateEntity.class);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = "[Elapsed 0] Discarding MatchListUpdate client event notify: empty match list";
         assertEqualMessage(Level.INFO, message);
     }
@@ -191,14 +183,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchListUpdateEntity_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchListUpdateEntity entity = EntityMock.<MatchListUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchListUpdateEntity.class);
+        MatchListUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchListUpdateEntity.class);
         List<MatchUpdateEntity> matchUpdateEntities = new ArrayList<>();
         MatchUpdateEntity matchUpdateEntity = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(0L), null);
         matchUpdateEntities.add(matchUpdateEntity);
         CommonTestUtils.setFieldValue(MatchListUpdateEntity.class, "matches", entity, matchUpdateEntities);
 
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchListUpdateReceived #%s", matchUpdateEntities.size());
         assertEqualMessage(Level.INFO, message);
     }
@@ -206,13 +198,13 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchStopEntity_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchStopEntity entity = EntityMock.<MatchStopEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchStopEntity.class);
+        MatchStopEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchStopEntity.class);
         long matchId = 123;
         String reason = "stopped reason";
         CommonTestUtils.setFieldValue(MatchStopEntity.class, "matchId", entity, matchId);
         CommonTestUtils.setFieldValue(MatchStopEntity.class, "reason", entity, reason);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchStopped %s %s", matchId, reason);
         assertEqualMessage(Level.INFO, message);
     }
@@ -220,9 +212,9 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchStopEntity_InfoLevel_EmptyValues() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchStopEntity entity = EntityMock.<MatchStopEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchStopEntity.class);
+        MatchStopEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchStopEntity.class);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = "[Elapsed 0] onMatchStopped 0 null";
         assertEqualMessage(Level.INFO, message);
     }
@@ -230,14 +222,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeDeltaUpdate_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchUpdateEntity entity = EntityMock.<MatchUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.DELTAUPDATE;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchDeltaUpdateUpdateReceived [%s] : %s", entity.getMatchHeader().getMatchId(), entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -245,14 +237,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeDeltaUpdate_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchUpdateEntity entity = EntityMock.createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.DELTAUPDATE;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchDeltaUpdateUpdateReceived %s %s", entity.getMatchHeader().getMatchId(), entity.getMatchStatus());
         assertEqualMessage(Level.INFO, message);
     }
@@ -260,14 +252,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeDelta_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchUpdateEntity entity = EntityMock.<MatchUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.DELTA;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchDeltaUpdateReceived [%s] : %s", entity.getMatchHeader().getMatchId(), entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -275,14 +267,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeDelta_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchUpdateEntity entity = EntityMock.<MatchUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.DELTA;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onMatchDeltaUpdateReceived %s %s", entity.getMatchHeader().getMatchId(), entity.getMatchStatus());
         assertEqualMessage(Level.INFO, message);
     }
@@ -290,14 +282,14 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeFull_DebugLevel() throws Exception {
         logger.setLevel(Level.DEBUG);
-        MatchUpdateEntity entity = EntityMock.<MatchUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.FULL;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onFullMatchUpdateReceived [%s] : %s", matchId, entity);
         assertEqualMessage(Level.DEBUG, message);
     }
@@ -305,19 +297,19 @@ class LoggingEntityEventHandlerTest extends LoggingEntityEventHandlerBase {
     @Test
     void testOnEvent_MatchUpdateEntity_FeedTypeFull_InfoLevel() throws Exception {
         logger.setLevel(Level.INFO);
-        MatchUpdateEntity entity = EntityMock.<MatchUpdateEntity>createFake(virtualGameId, eventId, sequenceNumber, MatchUpdateEntity.class);
+        MatchUpdateEntity entity = EntityMock.createFake(VIRTUAL_GAME_ID, EVENT_ID, SEQUENCE_NUMBER, MatchUpdateEntity.class);
         long matchId = 123;
         MatchHeaderEntity matchHeader = ScoutFakeBetStopFactory.generateBetStop(EventIdentifier.id(matchId), null).getMatchHeader();
         ScoutFeedType feedType = ScoutFeedType.FULL;
         CommonTestUtils.setFieldValue(MatchHeaderEntity.class, "feedType", matchHeader, feedType);
         CommonTestUtils.setFieldValue(MatchUpdateEntity.class, "matchHeader", entity, matchHeader);
         LiveScoutDispatcherContainer entityContainer = new LiveScoutDispatcherContainer(entity);
-        entityEventHandler.onEvent(markAsValid(entityContainer), sequenceNumber, isEndOfBatch);
+        entityEventHandler.onEvent(markAsValid(entityContainer), SEQUENCE_NUMBER, IS_END_OF_BATCH);
         String message = String.format("[Elapsed 0] onFullMatchUpdateReceived %s %s", matchId, entity.getMatchStatus());
         assertEqualMessage(Level.INFO, message);
     }
 
-    static class EntityMock<T> {
+    static class EntityMock {
 
         public static <T> T createFake(
                 final Long virtualGameId,

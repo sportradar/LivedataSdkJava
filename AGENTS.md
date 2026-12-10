@@ -116,7 +116,7 @@ mvn -pl sdk-example exec:java -Dgpg.skip=true
 | `sdk-${revision}-fatjar.jar` | `fatjar` | Bundled dependencies |
 | `sdk-${revision}-fatjar-shaded.jar` | `fatjar-shaded` | **Recommended** — dependencies relocated under `com.sportradar.shaded.*` |
 
-**Test notes**: Tests live in `sdk-test` only (not in `sdk` module). Existing tests use JUnit 5 with Hamcrest and JMock; prefer AssertJ for new tests. JaCoCo aggregate XML path for Sonar: `sdk-test/target/site/jacoco-aggregate/jacoco.xml`. Lombok annotation processing is required for `sdk` compilation.
+**Test notes**: Tests live in `sdk-test` only (not in `sdk` module). Tests use JUnit 5 with AssertJ and Mockito (JMock and Hamcrest have been removed); some older tests still use JUnit assertions. JaCoCo aggregate XML path for Sonar: `sdk-test/target/site/jacoco-aggregate/jacoco.xml`. Lombok annotation processing is required for `sdk` compilation.
 
 ---
 
@@ -162,7 +162,7 @@ See `sdk-example/src/main/resources/sdk.properties.all` for feed connection, rat
 - **Singleton**: One `Sdk` instance per process; multiple instances with same credentials can hit server-side limits.
 - **Implicit bet stop**: SDK emits a synthetic bet-stop on disconnect; it does **not** track bet clearings. After long disconnects, call `getMatchStatus()` to recover clearing state.
 - **No implicit bet start**: Do not rely on bet-start messages; check `MatchHeaderEntity.getBetStatus()`.
-- **Stale pom resource paths**: `sdk/pom.xml` references `../sdk-feed-layer/src/main/resources` and `sdk-test/pom.xml` references `../sdk-proto-layer/` — these sibling directories are **not present** in this repo layout (legacy split remnants).
+- **Shade plugin vs. multi-release JARs**: Jackson 3 ships Java 23 classes under `META-INF/versions/`; `maven-shade-plugin` must be ≥ 3.6.x or the `fatjar-shaded` build fails with "Unsupported class file major version".
 
 ---
 
@@ -275,7 +275,13 @@ Edit root `README.md` directly. Use `${revision}` as the version placeholder in 
 ## Language Features
 
 - Java 11 source/target (`maven.compiler.source` / `target` in root `pom.xml`).
-- Always use try-with-resources for `AutoCloseable`/`Closeable`.
+- Always use try-with-resources for `AutoCloseable`/`Closeable` on Java 11 (streams, readers, sockets, etc.).
+- Do **not** wrap `ExecutorService` from `Executors` in try-with-resources in this repo: it does not implement
+  `AutoCloseable` until Java 19, so that pattern does not compile against our bytecode target. Shut executors down
+  explicitly instead (see **Concurrency**).
+- Prefer **method references** over equivalent single-purpose lambdas (Sonar rule `java:S1612`), e.g.
+  `Foo.class::isInstance` instead of `x -> x instanceof Foo`, and `Bar::baz` instead of `x -> Bar.baz(x)` when
+  signatures match.
 - No `var` in Java — always explicit types.
 - Production code: prefer stable/final JDK features. Preview/incubator/experimental needs explicit architecture approval + documented rationale.
 
@@ -321,6 +327,12 @@ private static final Logger logger = LoggerFactory.getLogger(ThisClass.class);
 - Use concurrent collections (`ConcurrentHashMap`, `CopyOnWriteArrayList`) over manually synchronised standard collections.
 - Use scheduled executors instead of sleep loops.
 - Clean up threads, executors, locks on shutdown.
+- When creating an `ExecutorService`, always end its lifecycle: `try` / `finally` with `shutdown()` and
+  `awaitTermination(...)`, or a dedicated `@AfterEach` / shutdown hook in long-lived tests. Never leave a pool
+  running after the scope that created it.
+- For **tests** that only need a handful of concurrent calls (e.g. lazy-init / `compareAndSet` coverage), prefer
+  `Thread` + `CountDownLatch` (and `join` if needed) over `Executors.newFixedThreadPool` — fewer moving parts and
+  no executor lifecycle warnings from Sonar/IDE inspections.
 
 ---
 
@@ -359,6 +371,22 @@ private static final Logger logger = LoggerFactory.getLogger(ThisClass.class);
 - Tests must be safe for parallel execution (parallel between test classes).
 - Use `@ResourceLock` for tests needing exclusive access to shared state.
 - Avoid `Thread.sleep`/timeouts — use latches, semaphores, or `Awaitility`.
+- In AssertJ chains and stream predicates, use method references where Sonar expects them (`java:S1612`): e.g.
+  `.allMatch(RealTimeTimeProvider.class::isInstance)` not `.allMatch(p -> p instanceof RealTimeTimeProvider)`.
+- Do not introduce `ExecutorService` in a test without a clear shutdown path; for short concurrency checks, use
+  `Thread` instead (see **Concurrency**).
+
+### Sonar expectations for agent-generated Java
+
+CI runs Sonar (`sonar-validate` on JaCoCo from `sdk-test`). When adding or changing code, avoid issues that commonly
+appear on agent-authored diffs:
+
+| Rule | Do | Avoid |
+|------|----|-------|
+| `java:S1612` (lambdas) | `Type.class::isInstance`, `Type::method` | `x -> x instanceof Type`, `x -> Type.method(x)` when a reference fits |
+| Executor lifecycle | `Thread` + latches in tests; `shutdown` + `awaitTermination` for real pools | `Executors.new*()` with only ad-hoc use and no teardown; try-with-resources on `ExecutorService` (invalid on Java 11) |
+
+After writing tests, mentally scan new lambdas and any `Executors` / `ExecutorService` usage before finishing the task.
 
 ---
 

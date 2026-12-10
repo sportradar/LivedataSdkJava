@@ -69,8 +69,8 @@
             <artifactId>jakarta.xml.bind-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.sun.xml.bind</groupId>
-            <artifactId>jaxb-impl</artifactId>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
         </dependency>
 
         <!-- Dependency Injection Container -->
@@ -79,15 +79,19 @@
             <artifactId>guice</artifactId>
         </dependency>
 
-        <!-- Auth0 -->
+        <!-- JWT / Auth0 token endpoint -->
         <dependency>
-            <groupId>com.auth0</groupId>
-            <artifactId>java-jwt</artifactId>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
         </dependency>
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
         </dependency>
+      <dependency>
+        <groupId>tools.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+      </dependency>
 
         <!-- Disruptor -->
         <dependency>
@@ -99,10 +103,6 @@
         <dependency>
             <groupId>commons-net</groupId>
             <artifactId>commons-net</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>commons-io</groupId>
-            <artifactId>commons-io</artifactId>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -135,14 +135,6 @@
 
     <build>
         <resources>
-<!--     taken from sdk-common and sdk-feed-layer. Common-sdk build normally without it.       -->
-            <resource>
-                <directory>../sdk-feed-layer/src/main/resources</directory>
-            </resource>
-<!--     taken from skd-proto-layer       -->
-            <resource>
-                <directory>src/main/wsdl</directory>
-            </resource>
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
@@ -215,7 +207,6 @@
                 </executions>
                 <configuration>
                     <excludeResources>true</excludeResources>
-<!--                    <outputDirectory>${project.parent.build.directory}</outputDirectory>-->
                 </configuration>
             </plugin>
 
@@ -278,8 +269,6 @@
                             <artifact>*:*</artifact>
                             <excludes>
                                 <exclude>module-info.class</exclude>
-<!--                                not working-->
-<!--                                <exclude>META-INF.versions.9.module-info</exclude>-->
                             </excludes>
                         </filter>
                     </filters>
@@ -304,8 +293,6 @@
                         <configuration>
                             <shadedArtifactAttached>true</shadedArtifactAttached>
                             <shadedClassifierName>fatjar-shaded</shadedClassifierName>
-<!--                            <finalName>sdk</finalName>-->
-<!--                            <outputDirectory>${project.parent.build.directory}</outputDirectory>-->
                             <relocations>
                                 <relocation>
                                     <pattern>org</pattern>
@@ -325,6 +312,7 @@
                                         <include>com.j256.**</include>
                                         <include>com.lmax.**</include>
                                         <include>com.thoughtworks.**</include>
+                                        <include>com.nimbusds.**</include>
                                     </includes>
                                 </relocation>
                                 <relocation>

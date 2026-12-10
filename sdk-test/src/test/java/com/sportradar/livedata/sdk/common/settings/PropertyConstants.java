@@ -9,14 +9,32 @@ public final class PropertyConstants {
 
     public static final String VALID_RSA_PRIVATE_KEY =
             "-----BEGIN PRIVATE KEY-----\n" +
-            "MIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEAqPfgaTEWEP3S9w0t\n" +
-            "gsicURfo+nLW09/0KfOPinhYZ4ouzU+3xC4pSlEp8Ut9FgL0AgqNslNaK34Kq+NZ\n" +
-            "jO9DAQIDAQABAkAgkuLEHLaqkWhLgNKagSajeobLS3rPT0Agm0f7k55FXVt743hw\n" +
-            "Ngkp98bMNrzy9AQ1mJGbQZGrpr4c8ZAx3aRNAiEAoxK/MgGeeLui385KJ7ZOYktj\n" +
-            "hLBNAB69fKwTZFsUNh0CIQEJQRpFCcydunv2bENcN/oBTRw39E8GNv2pIcNxZkcb\n" +
-            "NQIgbYSzn3Py6AasNj6nEtCfB+i1p3F35TK/87DlPSrmAgkCIQDJLhFoj1gbwRbH\n" +
-            "/bDRPrtlRUDDx44wHoEhSDRdy77eiQIgE6z/k6I+ChN1LLttwX0galITxmAYrOBh\n" +
-            "BVl433tgTTQ=\n" +
+            "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5+uddQrrPVwt5\n" +
+            "N5ZgqMSh4+a8G07zlIPc8R8EVFTggivRo6MidKKNj/4BfhWkZIj+nr1Q44rDBQnP\n" +
+            "r7UIrL0BdwJ3ZIpdLjSozH1P5xnrv2ry4rXMiwww1G6CDFwGEkcCXMmAmk8T5fve\n" +
+            "r1z1n0KzgE5ETLxbGh1+JgrC2wepIWJwP+Jfz3rzK74Qr6cW2VTHUO2NLuRnYClv\n" +
+            "rQhwUQ2R8YjgNhSEiARwReDk0iRnDxMj4GBovxd0FzlKH7CxylfPygv0vrb3VRMz\n" +
+            "ltl2gIGeas0MWbOCh5Hz3yrGQDeMBEWle8us/H3SQmx70lBa61ry+hgQ7Aaz4X7n\n" +
+            "gTQiBJFRAgMBAAECggEBAJCXSRlwr9xTSFBNr1Qm4fkbPmAwuwkVBg/YRs0O445I\n" +
+            "pdiu6D35gAefU1PFuv28S+XpdDZXMaK9YAtgB9detPNWm0xHlmsraTVzBloAyl5G\n" +
+            "y9dZ+w2zbR7piaECCumNfDeR+/dIAQLvYwqWPCeaUjlMH41qO2Z4v0U8PlGQCDys\n" +
+            "q4Sotv5Px5LwV364PdngNvkB/7uljR0d/bBV/BhMB+GAoq78Fws1BoE6GWzTKyas\n" +
+            "9u1Dp7MWDy2waoNqnP78l76rfYJUuSvFA9wzhYZqpwrBfR4QLKTkS61XNjZtYPaq\n" +
+            "UtlU0MLBOiztVcz10MKpvHBpyXM0ZxFC3wOP/MVb4gECgYEA7F8upR5VmZaKmG4U\n" +
+            "JDBKSsfx4rGX+Rjdm9lJH1hTfPEdmStipbIFwvfIur6BUlQhHTQQtGkRW2V9nkio\n" +
+            "rusEB/m2E2EPIRCSGbaTDj0imiItNuR4iVtndvZBLfhcFXZ45VF+Fd+aYxhXGMtw\n" +
+            "Arux/9y4H9cus69PkFwIxPvOM2kCgYEAyWx9LxJqDeJG+mPx/MKiaJwV4mS/Wei4\n" +
+            "rmUNjNC5g7Kr9jhEyrX9hjZdlTaIAg6gzIZoYwLyGCoYYOe26hgACa4btSQiZ3lc\n" +
+            "W//aBdvAoprJLvAko1B7JL/xp68LNJf1rwLMqYE+lnRs0gyxavYxXJA3oVb4zQ+I\n" +
+            "kKhqZ5DYeakCgYB3vRPVA1PblP4qj4DWgDvyO+1VqB9TSXxhiaXYIhdQ8JfM0sSL\n" +
+            "KW5vwLPHnd/HA+UudQSNT7hCM1x6RVZmHZmSLLZGhOF0H3/TVMCT8vZHXE7JQt2o\n" +
+            "v0vfYInOLsT+/l/p0ulrTTVZQ6hDYDMiv1BBS99eCdSXo5RLjcPHfcOMGQKBgCY8\n" +
+            "kxMRgtJ55xF3UaOy6xPCtaDRkUWnGQ/6HPVjViQ7Ecve6Kg2nhcRUPiXboA9eKb6\n" +
+            "yOwqzfxqWVBkDGQqBC/SPm5HmsRb1H2edyvviIUVryVa7wmVqJrUWTKE1zK3uirr\n" +
+            "9CAladUz6siBIlj0vXAd7IGTOg3rafhUEEbyxzVpAoGALDuTi7I3kR0Q2uXUx2Dk\n" +
+            "p9/mKtp/+PBBQLoym54F68XFLSd2pPesQ2YuzAD+T6HsC8iklx3zdYb00yMXRC5C\n" +
+            "i2y5YzhX8b5OZdMITVUIQXsRFwbwQ9QtMJTQQrEH80p3Ynf8HY9Hne5QdT5bawDb\n" +
+            "e9HLcDb7jFyOABjPqpST8yo=\n" +
             "-----END PRIVATE KEY-----\n";
     public static final RSAPrivateKey PRIVATE_KEY;
     static {
