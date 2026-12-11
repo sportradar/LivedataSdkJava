@@ -1,0 +1,93 @@
+# Manual release on default branch. Tags current ${revision} (MAJOR.MINOR.PATCH), pushes tag
+# (triggers Maven Central + Javadoc publish), bumps PATCH (2.0.21 -> 2.0.22), pushes default
+# branch with ci.skip push option.
+# Required CI/CD variables:
+#   GITLAB_GIT_PUSH_USER, GITLAB_GIT_PUSH_TOKEN - repository write access for tag/branch push
+#   GITLAB_LD_PUSH_USERNAME, GITLAB_LD_PUSH_EMAIL - git commit author for version bump commit
+# Uses predefined: MVN_CMD, MAVEN_IMAGE, CI_COMMIT_REF_NAME, CI_COMMIT_SHA, CI_DEFAULT_BRANCH,
+#   CI_PROJECT_PATH
+# Fails without tagging unless the pipeline commit is still the default branch tip.
+
+release:
+  image: $MAVEN_IMAGE
+  stage: release
+  cache:
+    - !reference [.caches, maven]
+  variables:
+    GIT_DEPTH: "0"
+    GITLAB_PROJECT: "https://${GITLAB_GIT_PUSH_USER}:${GITLAB_GIT_PUSH_TOKEN}@gitlab.sportradar.ag/${CI_PROJECT_PATH}.git"
+  needs:
+    - job: build-release
+    - job: tests
+  before_script:
+    - yum install -y git > /dev/null
+  script:
+    - |
+      set -eu
+
+      : "${CI_COMMIT_REF_NAME:?CI_COMMIT_REF_NAME is required}"
+      : "${CI_COMMIT_SHA:?CI_COMMIT_SHA is required}"
+      : "${CI_DEFAULT_BRANCH:?CI_DEFAULT_BRANCH is required}"
+      : "${CI_PROJECT_PATH:?CI_PROJECT_PATH is required}"
+      : "${GITLAB_GIT_PUSH_USER:?GITLAB_GIT_PUSH_USER is required}"
+      : "${GITLAB_GIT_PUSH_TOKEN:?GITLAB_GIT_PUSH_TOKEN is required}"
+      : "${GITLAB_LD_PUSH_USERNAME:?GITLAB_LD_PUSH_USERNAME is required}"
+      : "${GITLAB_LD_PUSH_EMAIL:?GITLAB_LD_PUSH_EMAIL is required}"
+
+      git config --global user.name "$GITLAB_LD_PUSH_USERNAME"
+      git config --global user.email "$GITLAB_LD_PUSH_EMAIL"
+      git checkout -B "$CI_COMMIT_REF_NAME"
+      git fetch "$GITLAB_PROJECT" --tags
+
+      # Tagging a commit that is no longer the branch tip would publish the tag and then fail the
+      # non-fast-forward bump push, leaving a released version that main never moves past.
+      REMOTE_SHA=$(git ls-remote "$GITLAB_PROJECT" "refs/heads/${CI_DEFAULT_BRANCH}" | cut -f1)
+      if [ "$REMOTE_SHA" != "$CI_COMMIT_SHA" ]; then
+        echo "${CI_DEFAULT_BRANCH} is at ${REMOTE_SHA:-<missing>}, pipeline is at ${CI_COMMIT_SHA}."
+        echo "Run the release job from the latest ${CI_DEFAULT_BRANCH} pipeline."
+        exit 1
+      fi
+
+      CURRENT_VER=$($MVN_CMD -q -DforceStdout help:evaluate -Dexpression=revision)
+      if [ -z "$CURRENT_VER" ]; then
+        echo "Could not read revision from pom.xml"
+        exit 1
+      fi
+
+      if ! echo "$CURRENT_VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+        echo "Invalid version format: $CURRENT_VER (expected MAJOR.MINOR.PATCH)"
+        exit 1
+      fi
+
+      if git rev-parse "refs/tags/${CURRENT_VER}" >/dev/null 2>&1; then
+        echo "Tag ${CURRENT_VER} already exists"
+        exit 1
+      fi
+
+      echo "Tagging release version ${CURRENT_VER}"
+      git tag -a "$CURRENT_VER" -m "Release $CURRENT_VER"
+      git push "$GITLAB_PROJECT" "refs/tags/${CURRENT_VER}"
+
+      echo "Updating project version to next release"
+      $MVN_CMD -B -N -DgenerateBackupPoms=false \
+        build-helper:parse-version \
+        versions:set-property -Dproperty=revision \
+          -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion} \
+        versions:commit
+
+      NEW_VERSION=$($MVN_CMD -q -DforceStdout help:evaluate -Dexpression=revision)
+      if ! git diff --quiet pom.xml; then
+        git add pom.xml
+        git commit -m "Update next version to '${NEW_VERSION}'."
+        git push "$GITLAB_PROJECT" "$CI_COMMIT_REF_NAME" -o ci.skip
+      else
+        echo "No version changes detected in pom.xml"
+        exit 1
+      fi
+
+      echo "Released ${CURRENT_VER}; next version is ${NEW_VERSION}"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never

@@ -32,6 +32,16 @@
         </developer>
     </developers>
 
+    <repositories>
+        <repository>
+            <id>gitlab-maven-livedata-core</id>
+            <url>https://gitlab.sportradar.ag/api/v4/projects/2378/packages/maven</url>
+            <snapshots>
+                <updatePolicy>always</updatePolicy>
+            </snapshots>
+        </repository>
+    </repositories>
+
     <profiles>
         <profile>
             <id>default</id>
@@ -45,13 +55,55 @@
                 <module>sdk-example</module>
             </modules>
         </profile>
+        <profile>
+            <id>gitlab_maven_deploy</id>
+            <distributionManagement>
+                <repository>
+                    <id>gitlab-maven</id>
+                    <name>GitLab Maven repository</name>
+                    <url>https://gitlab.sportradar.ag/api/v4/projects/${env.CI_PROJECT_ID}/packages/maven</url>
+                </repository>
+                <snapshotRepository>
+                    <id>gitlab-maven</id>
+                    <name>GitLab Maven repository</name>
+                    <url>https://gitlab.sportradar.ag/api/v4/projects/${env.CI_PROJECT_ID}/packages/maven</url>
+                </snapshotRepository>
+            </distributionManagement>
+        </profile>
+        <profile>
+            <!-- Registered as an extension, this plugin replaces maven-deploy-plugin in the
+                 deploy phase, so it must stay out of non-Central deploys. -->
+            <id>maven_central</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${central-publishing-maven-plugin.version}</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <deploymentName>${project.groupId}:${project.version}</deploymentName>
+                            <excludeArtifacts>
+                                sdk-example,sdk-test,sdk-loginterceptor
+                            </excludeArtifacts>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
     <properties>
-        <revision>2.0.23</revision>
+        <revision>2.0.24</revision>
+        <livedata-datamodel.version>1.0.369</livedata-datamodel.version>
+
+        <endorsed.dir>${project.build.directory}/endorsed</endorsed.dir>
 
         <maven.compiler.source>11</maven.compiler.source>
         <maven.compiler.target>11</maven.compiler.target>
+        <gpg.skip>true</gpg.skip>
 
         <slf4j.version>2.0.9</slf4j.version>
         <logback.version>1.6.7</logback.version>
@@ -82,11 +134,12 @@
         <maven-javadoc-plugin.version>3.6.2</maven-javadoc-plugin.version>
         <maven-shade-plugin.version>3.6.1</maven-shade-plugin.version>
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
-        <jaxb2-maven-plugin.version>3.1.0</jaxb2-maven-plugin.version>
         <copy-rename-maven-plugin.version>1.0.1</copy-rename-maven-plugin.version>
         <maven-gpg-plugin.version>3.1.0</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.9.0</central-publishing-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.11</jacoco-maven-plugin.version>
+        <versions-maven-plugin.version>2.21.0</versions-maven-plugin.version>
+        <build-helper-maven-plugin.version>3.6.0</build-helper-maven-plugin.version>
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <finalName>${project.artifactId}.${project.version}</finalName>
@@ -105,6 +158,20 @@
     </properties>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>versions-maven-plugin</artifactId>
+                    <version>${versions-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>${build-helper-maven-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
@@ -181,6 +248,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- LiveScout JAXB datamodel (GitLab package registry, project 2378) -->
+            <dependency>
+                <groupId>com.sportradar.livedata.sdk</groupId>
+                <artifactId>livedata-datamodel</artifactId>
+                <version>${livedata-datamodel.version}</version>
+            </dependency>
+
             <!-- Logging -->
             <dependency>
                 <groupId>org.slf4j</groupId>

@@ -1,90 +1,171 @@
 include:
-  - project: smp/iac/pipeline-common
-    ref: 4.5.0
-    file: common.yml
-
-workflow:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE != "merge_request_event"'
+  - local: gitlab-ci/release.yml
+  - project: ldt/common/docker-images/mend-cli
+    ref: main
+    file: gitlab-ci/mend.yml
 
 stages:
-  - code_quality
+  - build
+  - test
+  - release
   - publish
+  - code_quality
 
-cache:
-  paths:
-    - .m2/repository
-    
+.caches:
+  maven:
+    key: maven-repository
+    paths:
+      - .m2/repository
+    policy: pull-push
+  sonar:
+    key: sonar
+    paths:
+      - .sonar/cache
+    policy: pull-push
+
 variables:
-  RULES_MASTER_BRANCH_OVERRIDE: main
-  MVN_CMD: mvn -s .m2/settings.xml -U -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository -Denv.type=aws -Dgpg.skip=true
-  SONAR_PROJECT_KEY: ldt_solp_LivedataSdkJava_77b4d360-04b4-4179-8790-03e873f21117
-  WS_MAVEN_AGGREGATEMODULES: "true"
-  WS_PROJECTNAME: "ldsdk-java"
+  MAVEN_IMAGE: containers.sportradar.online/maven:3.9.15-amazoncorretto-25-al2023
+  MVN_CMD: mvn -s .m2/settings.xml -U -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository -Denv.type=aws
 
+.rules-build-test:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+    - when: never
+
+.maven-job:
+  image: $MAVEN_IMAGE
+  cache:
+    - !reference [.caches, maven]
+
+.publish-git-base:
+  extends: .maven-job
+  variables:
+    GIT_DEPTH: 0
+    GITLAB_PROJECT: "https://$GITLAB_GIT_PUSH_USER:$GITLAB_GIT_PUSH_TOKEN@gitlab.sportradar.ag/${CI_PROJECT_PATH}.git"
+
+################
+# Build stage #
+################
+
+build-release:
+  extends:
+    - .maven-job
+    - .rules-build-test
+  stage: build
+  needs: []
+  script:
+    - $MVN_CMD -B -Dgpg.skip=true -DskipTests package
+
+###############
+# Test stage #
+###############
+
+tests:
+  extends:
+    - .maven-job
+    - .rules-build-test
+  stage: test
+  needs:
+    - job: build-release
+  script:
+    - $MVN_CMD -B -Dgpg.skip=true verify
 
 ######################
 # Code quality stage #
 ######################
 
 sonar-validate:
-  image: maven:3.9.3-amazoncorretto-17
-  needs: []
+  extends: .maven-job
   stage: code_quality
+  cache:
+    - !reference [.caches, maven]
+    - !reference [.caches, sonar]
+  needs:
+    - job: tests
   rules:
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: always
+      allow_failure: true
+    - when: never
   variables:
     GIT_DEPTH: "0"
-    GIT_FETCH_EXTRA_FLAGS: "--prune --quiet +refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH"
+    SONAR_USER_HOME: $CI_PROJECT_DIR/.sonar
   script:
-    - MR_IID="${CI_OPEN_MERGE_REQUESTS%%,*}"; MR_IID="${MR_IID##*!}"
-    - TARGET_BRANCH="$CI_DEFAULT_BRANCH"
     - $MVN_CMD -B verify sonar:sonar
       -Dsonar.projectKey=$SONAR_PROJECT_KEY
       -Dsonar.host.url=$SONAR_HOST
-      -Dsonar.login=$SONAR_TOKEN
+      -Dsonar.token=$SONAR_TOKEN
       -Dsonar.qualitygate.wait=true
-      -Dsonar.pullrequest.key=$MR_IID
-      -Dsonar.pullrequest.branch=$CI_COMMIT_BRANCH
-      -Dsonar.pullrequest.base=$TARGET_BRANCH
       -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
 
-whitesource-check-policies:
-  extends:
-    - .whitesource-check-policies
-    - .rules-except-master
-  allow_failure: true
+.mend:common:
+  variables:
+    MEND_LOG_LEVEL: info
+    CACHE_KEY: maven-repository
 
-whitesource-update:
+mend:check_policies:
   extends:
-    - .whitesource-update
-    - .rules-only-master
+    - .mend:branch
+    - .mend:common
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - 'pom.xml'
+        - '**/pom.xml'
+      allow_failure: true
+
+mend:update:
+  extends:
+    - .mend:master
+    - .mend:common
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      allow_failure: true
 
 #################
 # Publish stage #
 #################
 
-.publish-common:
+publish-package-gitlab:
+  extends: .maven-job
   stage: publish
-  image: maven:3.9.11-amazoncorretto-21
-  variables:
-    GIT_DEPTH: 0
-    GITLAB_PROJECT: "https://$GITLAB_GIT_PUSH_USER:$GITLAB_GIT_PUSH_TOKEN@gitlab.sportradar.ag/${CI_PROJECT_PATH}.git"
+  needs:
+    - job: build-release
+    - job: tests
+  script:
+    - REVISION=$($MVN_CMD -q -DforceStdout help:evaluate -Dexpression=revision)
+    - echo "Publishing version ${REVISION}-SNAPSHOT to GitLab Maven"
+    - $MVN_CMD -pl sdk -am -Pgitlab_maven_deploy -Drevision=${REVISION}-SNAPSHOT
+        -Dgpg.skip=true -DskipTests deploy
   rules:
-    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
-      when: manual
-      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_success
     - when: never
 
 publish-javadoc:
-  extends: .publish-common
-  script:
+  extends: .publish-git-base
+  stage: publish
+  needs:
+    - job: build-release
+    - job: tests
+  before_script:
     - yum install -y git > /dev/null
-    - git checkout -B "$CI_COMMIT_REF_NAME"
+  script:
+    - |
+      : "${GITLAB_GIT_PUSH_USER:?GITLAB_GIT_PUSH_USER is required}"
+      : "${GITLAB_GIT_PUSH_TOKEN:?GITLAB_GIT_PUSH_TOKEN is required}"
+      : "${GITLAB_LD_PUSH_USERNAME:?GITLAB_LD_PUSH_USERNAME is required}"
+      : "${GITLAB_LD_PUSH_EMAIL:?GITLAB_LD_PUSH_EMAIL is required}"
     - rm -rf docs
     - mkdir -p docs
     - $MVN_CMD -pl sdk -am -DskipTests -DskipSiteJavadoc=false
         -DsiteJavadocOutputDirectory=${CI_PROJECT_DIR}/docs package
+    - cp -a docs /tmp/docs-export
+    - git fetch "$GITLAB_PROJECT" "$CI_DEFAULT_BRANCH"
+    - git checkout -B "$CI_DEFAULT_BRANCH" FETCH_HEAD
+    - rm -rf docs
+    - cp -a /tmp/docs-export docs
     - git config --global user.name "${GITLAB_LD_PUSH_USERNAME}"
     - git config --global user.email "${GITLAB_LD_PUSH_EMAIL}"
     - git add docs/
@@ -92,21 +173,29 @@ publish-javadoc:
       if git diff --staged --quiet; then
         echo "docs/ unchanged; nothing to commit"
       else
-        git commit -m "docs: Javadoc for ${CI_COMMIT_TAG:-$($MVN_CMD -q -DforceStdout help:evaluate -Dexpression=revision)}"
-        git push $GITLAB_PROJECT
+        git commit -m "docs: Javadoc for ${CI_COMMIT_TAG}"
+        git push "$GITLAB_PROJECT" "$CI_DEFAULT_BRANCH" -o ci.skip
       fi
-  dependencies: []
-  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: on_success
+    - when: never
 
 publish-maven-central:
-  extends: .publish-common
+  extends: .maven-job
+  stage: publish
+  needs:
+    - job: build-release
+    - job: tests
   before_script:
     - gpg --import $GPG_PRIVATE_KEY
   script:
-    - $MVN_CMD -Dgpg.keyname=$GPG_KEYID
+    - $MVN_CMD -pl sdk -am -Pmaven_central -Dgpg.keyname=$GPG_KEYID
           -Dgpg.passphrase=$GPG_PASSPHRASE
           -Dgpg.skip=false
           -DskipSiteJavadoc=false
           -B clean deploy
-  dependencies: []
-  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: on_success
+    - when: never

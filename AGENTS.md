@@ -23,7 +23,7 @@ Java client library for integrating with the Sportradar LiveScout (Livedata) XML
 | `sdk-loginterceptor` | Java 11 | JMX log-interception debugging tool (not published) |
 | `sdk-jar-example` | Java 11 | Standalone example against pre-built `sdk-*-fatjar-shaded.jar` (not in parent `default` profile) |
 
-**Dependency rule**: `sdk-test`, `sdk-example`, and `sdk-loginterceptor` depend on `sdk` only. Only `sdk` is published to Maven Central (`sdk-example`, `sdk-test`, `sdk-loginterceptor` are excluded in `central-publishing-maven-plugin`).
+**Dependency rule**: `sdk-test`, `sdk-example`, and `sdk-loginterceptor` depend on `sdk` only. Only `sdk` is published to Maven Central (`sdk-example`, `sdk-test`, `sdk-loginterceptor` are excluded in `central-publishing-maven-plugin`). That plugin lives in the `maven_central` profile because, as a Maven extension, it replaces `maven-deploy-plugin` in the `deploy` phase; only `publish-maven-central` activates it.
 
 ---
 
@@ -31,10 +31,9 @@ Java client library for integrating with the Sportradar LiveScout (Livedata) XML
 
 ```
 LivedataSdkJava/
-  pom.xml                         ← parent; ${revision} version (currently 2.0.19)
-  sdk/                            ← core library + XSD/JAXB codegen
+  pom.xml                         ← parent; ${revision} version (currently 2.0.21)
+  sdk/                            ← core library (JAXB datamodel from livedata-datamodel dependency)
     src/main/java/.../sdk/        ← common, proto, feed, dispatch, di
-    src/main/xsd/                 ← Scout.xsd, ScoutRequest.xsd (edit these, not generated Java)
     target/                       ← sdk-*.jar, fatjar, fatjar-shaded, javadoc inputs
   sdk-test/src/test/java/         ← all automated tests
   sdk-example/src/main/resources/ ← sdk.properties (local), sdk.properties.all (reference)
@@ -57,8 +56,8 @@ LivedataSdkJava/
   - `sdk/src/main/java/com/sportradar/livedata/sdk/common/exceptions/`
 - **Internal implementations**: `sdk/.../feed/livescout/classes/`, `sdk/.../proto/`, `sdk/.../dispatch/`, `sdk/.../common/`
 - **Config**: `sdk.properties` on classpath (`PropertyFileSettingsLoader.DEFAULT_SETTINGS_FILE_NAME = "/sdk.properties"`); full key list in `sdk-example/src/main/resources/sdk.properties.all`
+- **External datamodel**: JAXB classes come from Maven dependency `com.sportradar.livedata.sdk:livedata-datamodel` (GitLab package registry; see parent `pom.xml` `<repositories>`).
 - **Generated / do not edit**:
-  - JAXB classes under `sdk/target/generated-sources/jaxb/` (from `sdk/src/main/xsd/` via `jaxb2-maven-plugin`)
   - Javadoc HTML under `docs/` (updated on release via `publish-javadoc` CI job; local preview at `sdk/target/apidocs/`)
 - **Do not modify without setup**: `sdk-test/.../system/LiveScoutSystemTest.java` (`@Disabled` system test with mock server framework)
 
@@ -82,8 +81,8 @@ mvn -pl sdk-test -am test -Dgpg.skip=true
 # Build sdk module only (skip tests)
 mvn -pl sdk -DskipTests package -Dgpg.skip=true
 
-# Publish to Maven Central (CI: manual on protected branch; requires GPG + Central credentials)
-mvn -s .m2/settings.xml clean deploy -Dgpg.skip=false -DskipSiteJavadoc=false
+# Publish to Maven Central (CI: automatic on tag pipeline after release job; requires GPG + Central credentials)
+mvn -s .m2/settings.xml -pl sdk -am -Pmaven_central clean deploy -Dgpg.skip=false -DskipSiteJavadoc=false
 ```
 
 ### Java Maven extras
@@ -141,7 +140,9 @@ See `sdk-example/src/main/resources/sdk.properties.all` for feed connection, rat
 **CI publish credentials** (GitLab CI variables, not in repo):
 
 - Maven Central (`publish-maven-central`): `GPG_PRIVATE_KEY`, `GPG_KEYID`, `GPG_PASSPHRASE`, `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`
-- Git push (`publish-javadoc`): `GITLAB_GIT_PUSH_USER`, `GITLAB_GIT_PUSH_TOKEN`, `GITLAB_LD_PUSH_USERNAME`, `GITLAB_LD_PUSH_EMAIL`
+- Git push (`release`, `publish-javadoc`): `GITLAB_GIT_PUSH_USER`, `GITLAB_GIT_PUSH_TOKEN`, `GITLAB_LD_PUSH_USERNAME`, `GITLAB_LD_PUSH_EMAIL`
+
+**GitLab Maven registry** (this project's packages via `publish-package-gitlab`; `livedata-datamodel` from project 2378 for consumption): CI uses `CI_JOB_TOKEN` via Job-Token header in `.m2/settings.xml` (server ids `gitlab-maven` and `gitlab-maven-livedata-core`). Project 2378 must allow this project's CI job token to read packages (Settings → CI/CD → Job token permissions). Default-branch pipelines publish `${revision}-SNAPSHOT` (timestamped snapshots; release versions only go to Maven Central).
 
 ---
 
@@ -149,11 +150,13 @@ See `sdk-example/src/main/resources/sdk.properties.all` for feed connection, rat
 
 ### Version bump and release
 
-1. Update `${revision}` in root `pom.xml` (currently `2.0.19`).
-2. Run `mvn clean verify -Dgpg.skip=true` — verifies tests (Javadoc skipped by default).
-3. Merge to protected branch (`main`).
-4. Trigger manual `publish-javadoc` job — generates Javadoc, commits `docs/` to GitLab `main` (mirrored to GitHub Pages).
-5. Trigger manual `publish-maven-central` job — deploys artifacts + Javadoc JAR to Maven Central.
+**Version policy:** `${revision}` in `pom.xml` is always plain three-part semver `MAJOR.MINOR.PATCH` (never `-SNAPSHOT`; the release job rejects anything else and bumps PATCH); only `publish-package-gitlab` appends `-SNAPSHOT` via `-Drevision` at deploy time. Git tags match `${revision}` exactly. Child module parent references must use `<version>${revision}</version>` (not a literal version); the release job bumps only the `<revision>` property via `versions:set-property`.
+
+1. Merge changes to default branch (pom holds the release version to tag, e.g. `2.0.21`).
+2. Run `mvn clean verify -Dgpg.skip=true` locally (optional sanity check).
+3. Trigger manual **`release`** job on the **latest** default-branch pipeline (after build and tests pass). The job fails before tagging if the default branch has moved past the pipeline commit.
+4. Release job tags current `${revision}`, pushes tag (triggers Maven Central + Javadoc publish), then bumps `${revision}` and pushes default branch with `ci.skip`.
+5. Default-branch pipelines also auto-publish `${revision}-SNAPSHOT` to this project's GitLab Maven registry (`publish-package-gitlab`).
 
 **GitHub Pages:** served from `docs/` on GitHub `main`, populated by the GitLab→GitHub mirror. Do **not** remove `docs/` from GitLab `main`.
 
@@ -210,7 +213,7 @@ Edit root `README.md` directly. Use `${revision}` as the version placeholder in 
 - New code: follow all guidelines below. Existing code: follow guidelines for touched code; avoid large refactors unless needed.
 - Challenge bad suggestions; propose alternatives instead of blindly following.
 - Ask for clarification when reasoning behind change unclear.
-- Bump `${revision}` in root `pom.xml` for releases; update root `README.md` when user-facing docs change.
+- Bump `${revision}` via the CI `release` job (not manually before release); update root `README.md` when user-facing docs change.
 
 ---
 
@@ -414,7 +417,7 @@ Application
             │
             ▼
     proto/                    ← XML tokenize/parse/write, auth (JWT/credentials)
-            │                      JAXB bindings from Scout.xsd / ScoutRequest.xsd
+            │                      JAXB bindings from livedata-datamodel dependency
             ▼
     common/networking/        ← TCP, reconnect, connection monitoring
             │
@@ -439,7 +442,6 @@ Application
 - Do **not** put business logic in wiring/assembly modules (`sdk-example`, `sdk-loginterceptor`).
 - Do **not** add `@Tag("flaky")` to new tests (excluded from CI).
 - Do **not** break public API under `feed/livescout/interfaces/`, `entities/`, or `enums/` without bumping `${revision}` and documenting the change.
-- Do **not** edit JAXB-generated sources under `sdk/target/generated-sources/jaxb/`.
 - Do **not** edit generated Javadoc under `docs/` (updated by `publish-javadoc` CI job only).
 - Do **not** remove `docs/` from GitLab `main` — GitHub Pages reads it via the GitLab→GitHub mirror.
 - Do **not** run multiple `Sdk.getInstance()` processes with the same credentials.
@@ -449,16 +451,20 @@ Application
 
 ## CI/CD
 
-GitLab CI (`.gitlab-ci.yml`) includes `smp/iac/pipeline-common` (`common.yml` v4.5.0). Pipelines run on non–merge-request events only.
+GitLab CI (`.gitlab-ci.yml`) includes `gitlab-ci/release.yml` and Mend via `mend-cli`.
 
 | Stage | Job | Notes |
 |-------|-----|-------|
-| `code_quality` | `sonar-validate` | Extends `.sonar-base`; Sonar key `ldsdk_ldsdk-java`; JaCoCo from `sdk-test/target/site/jacoco-aggregate/jacoco.xml` |
-| `code_quality` | `whitesource-check-policies` | Mend/WhiteSource; `allow_failure: true`; skipped on master via `.rules-except-master` |
-| `code_quality` | `whitesource-update` | Master branch only (`.rules-only-master`) |
-| `publish` | `publish-javadoc` | **Manual** on protected branches; generates Javadoc directly into `docs/` via `-DsiteJavadocOutputDirectory`, commits to GitLab `main` |
-| `publish` | `publish-maven-central` | **Manual** on protected branches; Corretto 21 image; GPG sign + `mvn deploy -DskipSiteJavadoc=false` with `.m2/settings.xml` |
+| `build` | `build-release` | `mvn package`; default branch, MR, and tag pipelines |
+| `test` | `tests` | `mvn verify`; JaCoCo aggregate for Sonar |
+| `release` | `release` | **Manual** on default branch; tags `${revision}`, bumps pom via Maven versions plugin |
+| `publish` | `publish-package-gitlab` | **Auto** on default branch; deploys `${revision}-SNAPSHOT` to GitLab Maven |
+| `publish` | `publish-javadoc` | **Auto** on tag pipelines; commits `docs/` to default branch (pushed with `ci.skip`) |
+| `publish` | `publish-maven-central` | **Auto** on tag pipelines; GPG sign + `mvn deploy` to Maven Central |
+| `code_quality` | `sonar-validate` | Sonar key `ldsdk_ldsdk-java`; MR + default branch only |
+| `code_quality` | `mend:check_policies` | Mend; MR when `pom.xml` changes; `allow_failure: true` |
+| `code_quality` | `mend:update` | Mend; default branch only; `allow_failure: true` |
 
 **Sonar exclusions**: `**/livedata/sdk/example/**`, `**/livedata/sdk/test/util/**`, `**/livedata/sdk/loginterceptor/**`
 
-**Deploy target**: Maven Central (`com.sportradar.livedata.sdk:sdk` with optional `fatjar-shaded` classifier). No application cluster deployment.
+**Deploy targets**: GitLab Maven (`publish-package-gitlab` at `${revision}-SNAPSHOT`); Maven Central on tags (`com.sportradar.livedata.sdk:sdk` with optional `fatjar-shaded` classifier).
