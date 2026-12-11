@@ -42,19 +42,14 @@
         </repository>
     </repositories>
 
+    <modules>
+        <module>sdk</module>
+        <module>sdk-test</module>
+        <module>sdk-loginterceptor</module>
+        <module>sdk-example</module>
+    </modules>
+
     <profiles>
-        <profile>
-            <id>default</id>
-            <activation>
-                <activeByDefault>true</activeByDefault>
-            </activation>
-            <modules>
-                <module>sdk</module>
-                <module>sdk-test</module>
-                <module>sdk-loginterceptor</module>
-                <module>sdk-example</module>
-            </modules>
-        </profile>
         <profile>
             <id>gitlab_maven_deploy</id>
             <distributionManagement>
