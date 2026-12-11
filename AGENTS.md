@@ -460,7 +460,7 @@ GitLab CI (`.gitlab-ci.yml`) includes `gitlab-ci/release.yml` and Mend via `mend
 | `release` | `release` | **Manual** on default branch; tags `${revision}`, bumps pom via Maven versions plugin |
 | `publish` | `publish-package-gitlab` | **Auto** on default branch; deploys `${revision}-SNAPSHOT` to GitLab Maven |
 | `publish` | `publish-javadoc` | **Auto** on tag pipelines; commits `docs/` to default branch (pushed with `ci.skip`) |
-| `publish` | `publish-maven-central` | **Auto** on tag pipelines; GPG sign + `mvn deploy` to Maven Central |
+| `publish` | `publish-maven-central` | **Auto** on tag pipelines; installs full `gnupg2` (AL2023 image is minimal); GPG sign + `mvn deploy` to Maven Central on same `MAVEN_IMAGE` as build/test |
 | `code_quality` | `sonar-validate` | Sonar key `ldsdk_ldsdk-java`; MR + default branch only |
 | `code_quality` | `mend:check_policies` | Mend; MR when `pom.xml` changes; `allow_failure: true` |
 | `code_quality` | `mend:update` | Mend; default branch only; `allow_failure: true` |

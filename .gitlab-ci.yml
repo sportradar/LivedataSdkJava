@@ -188,6 +188,8 @@ publish-maven-central:
     - job: build-release
     - job: tests
   before_script:
+    # gnupg2-minimal on AL2023 has no gpg-agent; secret-key import needs the full package.
+    - yum install -y --allowerasing gnupg2 pinentry > /dev/null
     - gpg --import $GPG_PRIVATE_KEY
   script:
     - $MVN_CMD -pl sdk -am -Pmaven_central -Dgpg.keyname=$GPG_KEYID
