@@ -1,1 +1,1 @@
-/usr/lib/jvm/java-21-amazon-corretto/bin/javadoc @options @argfile
+/usr/lib/jvm/java-25-amazon-corretto.x86_64/bin/javadoc @options @argfile
