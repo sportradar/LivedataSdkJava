@@ -21,7 +21,7 @@ Java client library for integrating with the Sportradar LiveScout (Livedata) XML
 | `sdk-test` | Java 11 | Unit/integration tests; JaCoCo aggregate report for Sonar |
 | `sdk-example` | Java 11 | Runnable example using project dependency on `sdk` |
 | `sdk-loginterceptor` | Java 11 | JMX log-interception debugging tool (not published) |
-| `sdk-jar-example` | Java 11 | Standalone example against pre-built `sdk-*-fatjar-shaded.jar` (not in parent `default` profile) |
+| `sdk-jar-example` | Java 11 | Standalone example against pre-built `sdk-*-fatjar-shaded.jar` (not listed in parent `<modules>`) |
 
 **Dependency rule**: `sdk-test`, `sdk-example`, and `sdk-loginterceptor` depend on `sdk` only. Only `sdk` is published to Maven Central (`sdk-example`, `sdk-test`, `sdk-loginterceptor` are excluded in `central-publishing-maven-plugin`). That plugin lives in the `maven_central` profile because, as a Maven extension, it replaces `maven-deploy-plugin` in the `deploy` phase; only `publish-maven-central` activates it.
 
