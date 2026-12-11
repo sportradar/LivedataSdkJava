@@ -91,7 +91,7 @@
     </profiles>
 
     <properties>
-        <revision>2.0.24</revision>
+        <revision>2.0.25</revision>
         <livedata-datamodel.version>1.0.369</livedata-datamodel.version>
 
         <endorsed.dir>${project.build.directory}/endorsed</endorsed.dir>
