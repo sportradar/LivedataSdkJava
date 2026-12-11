@@ -45,6 +45,11 @@
 
 <!--  removed testing dependencies  -->
     <dependencies>
+        <!-- Data model from livedata-core -->
+        <dependency>
+            <groupId>com.sportradar.livedata.sdk</groupId>
+            <artifactId>livedata-datamodel</artifactId>
+        </dependency>
         <!-- Logging -->
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -208,44 +213,6 @@
                 <configuration>
                     <excludeResources>true</excludeResources>
                 </configuration>
-            </plugin>
-
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>jaxb2-maven-plugin</artifactId>
-                <version>${jaxb2-maven-plugin.version}</version>
-                <executions>
-                    <!-- Live Scout -->
-                    <execution>
-                        <id>scout-xjc</id>
-                        <phase>generate-sources</phase>
-                        <goals>
-                            <goal>xjc</goal>
-                        </goals>
-                        <configuration>
-                            <extension>true</extension>
-                            <sources><source>src/main/xsd/Scout.xsd</source></sources>
-                            <xjbSources><xjbSource>src/main/xjb/Scout.xjb</xjbSource></xjbSources>
-                            <staleFileDirectory>${project.build.directory}/jaxb2/scout-XjcStaleFlag</staleFileDirectory>
-                            <clearOutputDir>false</clearOutputDir>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>scout-request-xjc</id>
-                        <phase>generate-sources</phase>
-                        <goals>
-                            <goal>xjc</goal>
-                        </goals>
-                        <configuration>
-                            <extension>true</extension>
-                            <sources><source>src/main/xsd/ScoutRequest.xsd</source></sources>
-                            <xjbSources><xjbSource>src/main/xjb/ScoutRequest.xjb</xjbSource></xjbSources>
-                            <staleFileDirectory>${project.build.directory}/jaxb2/scout-request-XjcStaleFlag</staleFileDirectory>
-                            <clearOutputDir>false</clearOutputDir>
-                        </configuration>
-                    </execution>
-
-                </executions>
             </plugin>
 
             <plugin>

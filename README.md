@@ -14,7 +14,7 @@ Project consists of next modules:
 - **sdk-loginterceptor** — legacy JMX/log debugging tool for SDK developers.
 - **sdk-jar-example** — manual smoke test for the fatjar-shaded JAR (see [sdk-jar-example/README.md](sdk-jar-example/README.md)).
 
-Running `_verify_` runs unit tests and builds all JARs at _sdk/target/_ without regenerating Javadoc. Javadoc HTML is updated on release via the GitLab `publish-javadoc` CI job (mirrored to [GitHub Pages](https://sportradar.github.io/LivedataSdkJava/)).
+Running `_verify_` runs unit tests and builds all JARs at _sdk/target/_ without regenerating Javadoc. Javadoc HTML is updated automatically on release (tag pipeline `publish-javadoc` job; mirrored to [GitHub Pages](https://sportradar.github.io/LivedataSdkJava/)). Maven Central publish also runs automatically on the release tag pipeline after the manual `release` job on the default branch.
 
 ```bash
 # Default local build (no Javadoc)

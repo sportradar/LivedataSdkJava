@@ -76,7 +76,7 @@ import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Throwins;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Tiebreak;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Tournament;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Trycount;
-import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Uniquetournament;
+import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.UniqueTournament;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Weatherconditions;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Yellow;
 import java.util.ArrayList;
@@ -346,7 +346,7 @@ public class LiveScoutProtoEntityFactory {
         tournament.setName("tournament"+ valueBase + " name");
         msgs.add(tournament);
     //Uniquetournament
-        Uniquetournament uniquetournament = new Uniquetournament();
+        UniqueTournament uniquetournament = new UniqueTournament();
         uniquetournament.setId(123456 + valueBase);
         uniquetournament.setName("uniquetournament" + valueBase + " name");
         msgs.add(uniquetournament);

@@ -1,18 +1,17 @@
 package com.sportradar.livedata.sdk.feed.livescout.entities;
 
-import ch.qos.logback.classic.Level;
 import com.sportradar.livedata.sdk.common.exceptions.UnknownEnumException;
-import com.sportradar.livedata.sdk.common.interfaces.SdkLogger;
 import com.sportradar.livedata.sdk.feed.common.exceptions.InvalidEntityException;
+import com.sportradar.livedata.sdk.feed.livescout.entities.JaxbLiveScoutEntityFactoryHelper.UpdateFunction;
 import com.sportradar.livedata.sdk.feed.livescout.enums.BookMatchResult;
 import com.sportradar.livedata.sdk.feed.livescout.interfaces.LiveScoutEntityFactory;
 import com.sportradar.livedata.sdk.proto.dto.IncomingMessage;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.*;
-import jakarta.inject.Inject;
 import org.joda.time.DateTime;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.sportradar.livedata.sdk.common.classes.Nulls.checkNotNull;
@@ -72,7 +71,12 @@ public class JaxbLiveScoutEntityFactory implements LiveScoutEntityFactory {
         MatchUpdateEntity result = new MatchUpdateEntity();
         result.setMatchHeader(JaxbLiveScoutEntityFactoryHelper.buildMatchHeaderEntity(match));
         for (IncomingMessage item : match.getStatusOrScoreOrRed()) {
-            JaxbLiveScoutEntityFactoryHelper.applyStatusOrScoreOrRed(result, item);
+            Optional<UpdateFunction> updater = JaxbLiveScoutEntityFactoryHelper.updaterForType(item.getClass());
+            if (updater.isPresent()) {
+                updater.get().apply(item, result);
+            } else {
+                JaxbLiveScoutEntityFactoryHelper.applyStatusOrScoreOrRed(result, item);
+            }
         }
         return result;
     }

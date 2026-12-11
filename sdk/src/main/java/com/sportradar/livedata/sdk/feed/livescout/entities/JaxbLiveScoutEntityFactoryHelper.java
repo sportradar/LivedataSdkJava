@@ -2,6 +2,7 @@ package com.sportradar.livedata.sdk.feed.livescout.entities;
 
 import static com.sportradar.livedata.sdk.common.classes.Nulls.nte;
 
+import com.google.common.collect.ImmutableMap;
 import com.sportradar.livedata.sdk.common.classes.CommonUtils;
 import com.sportradar.livedata.sdk.common.exceptions.UnknownEnumException;
 import com.sportradar.livedata.sdk.feed.common.entities.HomeAway;
@@ -88,9 +89,13 @@ import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Throwins;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Tiebreak;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Tournament;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Trycount;
-import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Uniquetournament;
+import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.UniqueTournament;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Weatherconditions;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Yellow;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
+import org.joda.time.DateTimeZone;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -98,16 +103,28 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import org.apache.commons.lang3.BooleanUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.tuple.Pair;
-import org.joda.time.DateTimeZone;
 
 @SuppressWarnings("JavaDoc")
 public class JaxbLiveScoutEntityFactoryHelper {
+
+    private static final Map<Class<? extends IncomingMessage>, UpdateFunction> dispatchers;
+
+    public interface UpdateFunction {
+        void apply(IncomingMessage incoming, MatchUpdateEntity entity) throws InvalidEntityException;
+    }
+
+    static {
+        dispatchers = ImmutableMap.<Class<? extends IncomingMessage>, UpdateFunction>builder()
+            .put(UniqueTournament.class, (message, entity) -> {
+                UniqueTournament ut = (UniqueTournament) message;
+                entity.setUniqueTournament(new IdNameTuple(ut.getId(), ut.getName()));
+            })
+            .build();
+    }
 
     public static AttributeEntity buildAttribute(com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Attribute attribute) {
         AttributeEntity result = new AttributeEntity();
@@ -485,10 +502,6 @@ public class JaxbLiveScoutEntityFactoryHelper {
             case "Tournament":
                 Tournament tour = (Tournament) item;
                 result.setTournament(new IdNameTuple(tour.getId(), tour.getName()));
-                break;
-            case "Uniquetournament":
-                Uniquetournament ut = (Uniquetournament) item;
-                result.setUniqueTournament(new IdNameTuple(ut.getId(), ut.getName()));
                 break;
             case "Weatherconditions":
                 Weatherconditions w = (Weatherconditions) item;
@@ -1081,5 +1094,9 @@ public class JaxbLiveScoutEntityFactoryHelper {
             return result;
         }
         return null;
+    }
+
+    public static Optional<UpdateFunction> updaterForType(Class<? extends IncomingMessage> klass) {
+        return Optional.ofNullable(dispatchers.get(klass));
     }
 }
