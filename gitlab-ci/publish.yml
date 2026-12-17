@@ -1,0 +1,53 @@
+# Maven Central publishing (GPG + central-publishing-maven-plugin).
+# Extends .maven-job and MVN_CMD from the root .gitlab-ci.yml.
+# CI/CD variables: GPG_PRIVATE_KEY, GPG_KEYID, GPG_PASSPHRASE, MAVEN_CENTRAL_USERNAME,
+#   MAVEN_CENTRAL_PASSWORD (Central deploy only).
+
+# GPG bootstrap for Maven Central (loopback pinentry; matches livedata-core datamodel publish).
+.publish-maven-central-gpg:
+  before_script:
+    - dnf swap -y -q gnupg2-minimal gnupg2
+    - mkdir -p ~/.gnupg
+    - chmod 700 ~/.gnupg
+    - printf '%s\n' 'pinentry-mode loopback' > ~/.gnupg/gpg.conf
+    - printf '%s\n' 'allow-loopback-pinentry' > ~/.gnupg/gpg-agent.conf
+    - |
+      : "${GPG_PRIVATE_KEY:?GPG_PRIVATE_KEY is required for Maven Central GPG}"
+      : "${GPG_KEYID:?GPG_KEYID is required for Maven Central GPG}"
+      : "${GPG_PASSPHRASE:?GPG_PASSPHRASE is required for Maven Central GPG}"
+    - gpg --batch --import "${GPG_PRIVATE_KEY}"
+
+# MR-only smoke test for Maven Central GPG setup (import, secret key, loopback sign). No mvn deploy.
+publish-maven-central:test:
+  extends:
+    - .maven-job
+    - .publish-maven-central-gpg
+  stage: publish
+  needs: []
+  script:
+    - gpg --batch --list-secret-keys "${GPG_KEYID}"
+    - echo "Maven Central GPG smoke" | gpg --batch --pinentry-mode loopback --passphrase "${GPG_PASSPHRASE}" -u "${GPG_KEYID}" --armor --sign >/dev/null
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: on_success
+    - when: never
+
+# On release tags: GPG-sign and deploy sdk to Maven Central via central-publishing-maven-plugin.
+publish-maven-central:
+  extends:
+    - .maven-job
+    - .publish-maven-central-gpg
+  stage: publish
+  needs:
+    - job: build-release
+    - job: tests
+  script:
+    - $MVN_CMD -pl sdk -am -Pmaven_central -Dgpg.keyname="${GPG_KEYID}"
+          -Dgpg.passphrase="${GPG_PASSPHRASE}"
+          -Dgpg.skip=false
+          -DskipSiteJavadoc=false
+          -B clean deploy
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: on_success
+    - when: never

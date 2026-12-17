@@ -41,6 +41,8 @@ LivedataSdkJava/
   sdk-jar-example/                ← fatjar smoke test (manual; version pinned separately)
   docs/                           ← Javadoc HTML for GitHub Pages (updated by publish-javadoc CI job, not local builds)
   .gitlab-ci.yml
+  gitlab-ci/publish.yml           ← Maven Central jobs (GPG smoke + tag deploy)
+  gitlab-ci/release.yml           ← manual release / version bump
   .m2/settings.xml                ← Maven Central publish credentials placeholders
 ```
 
@@ -451,16 +453,17 @@ Application
 
 ## CI/CD
 
-GitLab CI (`.gitlab-ci.yml`) includes `gitlab-ci/release.yml` and Mend via `mend-cli`.
+GitLab CI (`.gitlab-ci.yml`) includes `gitlab-ci/release.yml`, `gitlab-ci/publish.yml` (Maven Central), and Mend via `mend-cli`.
 
 | Stage | Job | Notes |
 |-------|-----|-------|
 | `build` | `build-release` | `mvn package`; default branch, MR, and tag pipelines |
 | `test` | `tests` | `mvn verify`; JaCoCo aggregate for Sonar |
+| `publish` | `publish-maven-central:test` | **MR only** — GPG import + list secret key + loopback sign smoke test (no `mvn deploy`; needs `GPG_*` CI variables) |
 | `release` | `release` | **Manual** on default branch; tags `${revision}`, bumps pom via Maven versions plugin |
 | `publish` | `publish-package-gitlab` | **Auto** on default branch; deploys `${revision}-SNAPSHOT` to GitLab Maven |
 | `publish` | `publish-javadoc` | **Auto** on tag pipelines; commits `docs/` to default branch (pushed with `ci.skip`) |
-| `publish` | `publish-maven-central` | **Auto** on tag pipelines; installs full `gnupg2` (AL2023 image is minimal); GPG sign + `mvn deploy` to Maven Central on same `MAVEN_IMAGE` as build/test |
+| `publish` | `publish-maven-central` | **Auto** on tag pipelines; `dnf swap` to full `gnupg2`, loopback pinentry (`~/.gnupg/gpg.conf` + `gpg-agent.conf`), `gpg --batch --import`; GPG sign (`--pinentry-mode loopback` via `maven_central` profile) + `mvn deploy` on same `MAVEN_IMAGE` as build/test (AL2023 Corretto, not Alpine) |
 | `code_quality` | `sonar-validate` | Sonar key `ldsdk_ldsdk-java`; MR + default branch only |
 | `code_quality` | `mend:check_policies` | Mend; MR when `pom.xml` changes; `allow_failure: true` |
 | `code_quality` | `mend:update` | Mend; default branch only; `allow_failure: true` |
