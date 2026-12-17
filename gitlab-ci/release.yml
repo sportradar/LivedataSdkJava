@@ -8,6 +8,7 @@
 #   CI_PROJECT_PATH
 # Fails without tagging unless the pipeline commit is still the default branch tip.
 
+# Manual: tag ${revision}, push tag (starts tag publish jobs), bump PATCH in pom on default branch.
 release:
   image: $MAVEN_IMAGE
   stage: release
