@@ -272,6 +272,8 @@ public class ScoutEventEntity implements Serializable {
     private String lastStroke;
     private Integer supervisorAction;
     private Integer ftValue;
+    private Boolean bonusHome;
+    private Boolean bonusAway;
     private Integer offensiveReboundChance;
     private Integer shotMakeProbability;
 
@@ -1788,6 +1790,24 @@ public class ScoutEventEntity implements Serializable {
 
     public Integer getFreeThrowValue() {
         return ftValue;
+    }
+
+    /**
+     * Whether the home team is in the team foul penalty (bonus) situation in basketball.
+     *
+     * @return true if bonus applies to the home team, false if not, or null if not present on the event
+     */
+    public Boolean getBonusHome() {
+        return bonusHome;
+    }
+
+    /**
+     * Whether the away team is in the team foul penalty (bonus) situation in basketball.
+     *
+     * @return true if bonus applies to the away team, false if not, or null if not present on the event
+     */
+    public Boolean getBonusAway() {
+        return bonusAway;
     }
 
     public Integer getOffensiveReboundChance() { return offensiveReboundChance; }

@@ -2,6 +2,7 @@ package com.sportradar.livedata.sdk.feed.livescout.entities;
 
 import com.sportradar.livedata.sdk.feed.common.enums.Team;
 import com.sportradar.livedata.sdk.feed.common.exceptions.InvalidEntityException;
+import com.sportradar.livedata.sdk.feed.livescout.enums.BallEventType;
 import com.sportradar.livedata.sdk.feed.livescout.enums.TeamPlayerStatsType;
 import com.sportradar.livedata.sdk.feed.livescout.enums.TeamStatsType;
 import com.sportradar.livedata.sdk.proto.dto.incoming.livescout.*;
@@ -15,6 +16,7 @@ import java.util.Map;
 
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -87,6 +89,72 @@ class JaxbLiveScoutEntityFactoryHelperTest {
         ScoutEventEntity result = JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input);
         assertEquals(emptyMap(), result.getHomePlayerPositions());
         assertEquals(emptyMap(), result.getAwayPlayerPositions());
+    }
+
+    @Test
+    void shouldMapBasketballBonusFlags() throws InvalidEntityException {
+        Event input = LiveScoutProtoEntityFactory.buildEvent(1011);
+        input.setBonushome((byte) 1);
+        input.setBonusaway((byte) 0);
+        ScoutEventEntity result = JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input);
+        assertThat(result.getBonusHome()).isTrue();
+        assertThat(result.getBonusAway()).isFalse();
+    }
+
+    @Test
+    void shouldMapBallEventTypeWhenBallEventPresent() throws InvalidEntityException {
+        Event input = new Event();
+        input.setBallevent(BallEventType.HIT.getValue());
+
+        ScoutEventEntity result = JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input);
+
+        assertThat(result.getBallEventType()).isEqualTo(BallEventType.HIT);
+    }
+
+    @Nested
+    class BuildScoutEventEntityInvalidEnumerations {
+
+        @Test
+        void shouldThrowInvalidEntityExceptionWhenInningHalfEmpty() {
+            Event input = new Event();
+            input.setInninghalf("");
+
+            assertThatThrownBy(() -> JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input))
+                    .isInstanceOf(InvalidEntityException.class)
+                    .hasMessageContaining("Event.getInninghalf()");
+        }
+
+        @Test
+        void shouldThrowInvalidEntityExceptionWhenServerInvalid() {
+            Event input = new Event();
+            input.setServer("not-a-team");
+
+            assertThatThrownBy(() -> JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input))
+                    .isInstanceOf(InvalidEntityException.class)
+                    .hasMessageContaining("Event.getServer()");
+        }
+
+        @Test
+        void shouldThrowInvalidEntityExceptionWhenSideInvalid() {
+            Event input = new Event();
+            input.setSide("not-a-team");
+
+            assertThatThrownBy(() -> JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input))
+                    .isInstanceOf(InvalidEntityException.class)
+                    .hasMessageContaining("Event.getSide()");
+        }
+
+        @Test
+        void shouldThrowInvalidEntityExceptionWhenStatisticsContainsInvalidSide() {
+            Statistics statistics = LiveScoutProtoEntityFactory.buildScoutEventStatistics();
+            statistics.getBattersstatstotal().setSide("not-a-team");
+            Event input = new Event();
+            input.setStatistics(statistics);
+
+            assertThatThrownBy(() -> JaxbLiveScoutEntityFactoryHelper.buildScoutEventEntity(input))
+                    .isInstanceOf(InvalidEntityException.class)
+                    .hasMessageContaining("Event.getStatistics()");
+        }
     }
 
     @Test
