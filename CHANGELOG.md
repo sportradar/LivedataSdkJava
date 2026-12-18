@@ -2,6 +2,10 @@
 Livedata SDK is a client library that enables easier integration with the Livescout XML feed. SDK exposes XML feed service interface in a more user-friendly way and isolates the client from having to do XML feed parsing, proper connection handling, error recovery, event queuing and dispatching. 
 It also makes a client solution more stable and robust when it comes to feed handling, especially with the release of new and updated XML feed version.* ScoutFeedType extended with new type - PARTIAL
 
+**2.0.25 (2026-12-17)**
+* Attributes bonushome and bonusaway added to ScoutEventEntity (basketball team foul bonus state)
+* `livedata-datamodel` bumped to **1.0.371** (Jakarta JAXB 4); required fix for login marshalling broken in 2.0.24 with javax datamodel 1.0.369
+
 **2.0.24 (2026-12-10)**
 * External datamodel dependency added
 * JAXB class rename follow-up

@@ -696,8 +696,7 @@ public class JaxbLiveScoutEntityFactoryHelper {
         result.setErrors(event.getErrors());
         result.setMatchTime(event.getMtime());
         result.setPeriodNumber(event.getPeriodnumber());
-        result.setBallEventType(event.getBallevent() != null ?
-                BallEventType.getEventTypeFromValue(event.getBallevent()) : null);
+        applyScoutEventBallEventType(event, result);
         result.setPlayerId(event.getPlayerid());
         result.setPlayer1Id(event.getPlayer1());
         result.setPlayer2Id(event.getPlayer2());
@@ -706,30 +705,10 @@ public class JaxbLiveScoutEntityFactoryHelper {
         TrackEntity.apply(event, result);
         result.setRemainingTimeInPeriod(event.getRemainingtimeperiod());
         result.setRunsInInnings(event.getRunsininnings());
-        if (event.getStime() > 0) {
-            result.setServerTime(CommonUtils.fromTimestamp(event.getStime()));
-        }
+        applyScoutEventServerTime(event, result);
         result.setSetNumber(event.getSetnumber());
         result.setSetScore(event.getSetscore());
-        try {
-            if (event.getInninghalf() != null) {
-                result.setInningHalf(Inning.getInningFromLiteralValue(event.getInninghalf()));
-            }
-        } catch (UnknownEnumException e) {
-            throw new InvalidEntityException(e, "Event.getInninghalf()", event.getInninghalf());
-        }
-        try {
-            if (event.getServer() != null) {
-                result.setServer(Team.getTeamFromLiteralValue(event.getServer()));
-            }
-        } catch (UnknownEnumException e) {
-            throw new InvalidEntityException(e, "Event.getServer()", event.getServer());
-        }
-        try {
-            result.setSide(Team.getTeamFromLiteralValue(event.getSide()));
-        } catch (UnknownEnumException e) {
-            throw new InvalidEntityException(e, "Event.getSide()", event.getSide());
-        }
+        applyScoutEventEnumerations(event, result);
         result.setTypeId(event.getType());
         result.setSecondScoreType(event.getSecondscoretype());
         result.setScoreTypeQualifier(event.getScoretypequalifier());
@@ -748,18 +727,7 @@ public class JaxbLiveScoutEntityFactoryHelper {
         result.setErrorsAway(event.getErrorsaway());
         result.setErrorsHome(event.getErrorshome());
         result.setExperience(event.getExperience());
-        Byte firstBaseLoaded = event.getFirstbaseloaded();
-        if (firstBaseLoaded != null) {
-            result.setFirstBaseLoaded(firstBaseLoaded != 0);
-        }
-        Byte secondBaseLoaded = event.getSecondbaseloaded();
-        if (secondBaseLoaded != null) {
-            result.setSecondBaseLoaded(secondBaseLoaded != 0);
-        }
-        Byte thirdBaseLoaded = event.getThirdbaseloaded();
-        if (thirdBaseLoaded != null) {
-            result.setThirdBaseLoaded(thirdBaseLoaded != 0);
-        }
+        applyScoutEventBaseLoadedFlags(event, result);
         result.setFirstBasePlayer(event.getFirstbaseplayer());
         result.setSecondBasePlayer(event.getSecondbaseplayer());
         result.setThirdBasePlayer(event.getThirdbaseplayer());
@@ -913,9 +881,7 @@ public class JaxbLiveScoutEntityFactoryHelper {
         result.setHomeRunsAway(event.getHomerunsaway());
         result.setNextBatter(event.getNextbatter());
         result.setStrokeType(event.getStroketype());
-        if (event.getScorernotconfirmed() != null) {
-            result.setScorerNotConfirmed(event.getScorernotconfirmed() != 0);
-        }
+        setByteAsBoolean(event.getScorernotconfirmed(), result::setScorerNotConfirmed);
         result.setSpin(event.getSpin());
         result.setFoulTypeDescriptor(event.getFoultypedescriptor());
         result.setFoulTypeQualifier(event.getFoultypequalifier());
@@ -936,9 +902,58 @@ public class JaxbLiveScoutEntityFactoryHelper {
         result.setLastStroke(event.getLaststroke());
         result.setSupervisorAction(event.getSupervisoraction());
         result.setFtValue(event.getFtvalue());
+        setByteAsBoolean(event.getBonushome(), result::setBonusHome);
+        setByteAsBoolean(event.getBonusaway(), result::setBonusAway);
         result.setShotMakeProbability(event.getShotmakeprobability());
         result.setOffensiveReboundChance(event.getOffensivereboundchance());
 
+        applyScoutEventStatistics(event, result);
+
+        return result;
+    }
+
+    private static void applyScoutEventBallEventType(Event event, ScoutEventEntity result) {
+        result.setBallEventType(event.getBallevent() != null
+            ? BallEventType.getEventTypeFromValue(event.getBallevent()) : null);
+    }
+
+    private static void applyScoutEventServerTime(Event event, ScoutEventEntity result) {
+        if (event.getStime() > 0) {
+            result.setServerTime(CommonUtils.fromTimestamp(event.getStime()));
+        }
+    }
+
+    private static void applyScoutEventEnumerations(Event event, ScoutEventEntity result)
+        throws InvalidEntityException {
+        try {
+            if (event.getInninghalf() != null) {
+                result.setInningHalf(Inning.getInningFromLiteralValue(event.getInninghalf()));
+            }
+        } catch (UnknownEnumException e) {
+            throw new InvalidEntityException(e, "Event.getInninghalf()", event.getInninghalf());
+        }
+        try {
+            if (event.getServer() != null) {
+                result.setServer(Team.getTeamFromLiteralValue(event.getServer()));
+            }
+        } catch (UnknownEnumException e) {
+            throw new InvalidEntityException(e, "Event.getServer()", event.getServer());
+        }
+        try {
+            result.setSide(Team.getTeamFromLiteralValue(event.getSide()));
+        } catch (UnknownEnumException e) {
+            throw new InvalidEntityException(e, "Event.getSide()", event.getSide());
+        }
+    }
+
+    private static void applyScoutEventBaseLoadedFlags(Event event, ScoutEventEntity result) {
+        setByteAsBoolean(event.getFirstbaseloaded(), result::setFirstBaseLoaded);
+        setByteAsBoolean(event.getSecondbaseloaded(), result::setSecondBaseLoaded);
+        setByteAsBoolean(event.getThirdbaseloaded(), result::setThirdBaseLoaded);
+    }
+
+    private static void applyScoutEventStatistics(Event event, ScoutEventEntity result)
+        throws InvalidEntityException {
         if (event.getStatistics() != null) {
             try {
                 result.setStatistics(new StatisticsEntity(event.getStatistics()));
@@ -946,8 +961,12 @@ public class JaxbLiveScoutEntityFactoryHelper {
                 throw new InvalidEntityException(e, "Event.getStatistics()", event.getStatistics().toString());
             }
         }
+    }
 
-        return result;
+    private static void setByteAsBoolean(Number value, Consumer<Boolean> setter) {
+        if (value != null) {
+            setter.accept(value.byteValue() != 0);
+        }
     }
 
     private static Map<Integer, Pair<Integer, Integer>> parsePositions(String playerPositions) {
@@ -1082,7 +1101,7 @@ public class JaxbLiveScoutEntityFactoryHelper {
         return null;
     }
 
-    private static List<MatchTeamEntity> buildMatchTeams(Teams teams) throws InvalidEntityException {
+    private static List<MatchTeamEntity> buildMatchTeams(Teams teams) {
         if (teams != null && teams.getTeam() != null) {
             List<MatchTeamEntity> result = new ArrayList<>();
             for (com.sportradar.livedata.sdk.proto.dto.incoming.livescout.Team team : teams.getTeam()) {
